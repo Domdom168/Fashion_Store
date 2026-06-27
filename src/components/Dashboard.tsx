@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import logo from "../assets/logo.png";
 const Dashboard = () => {
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -27,11 +28,12 @@ const Dashboard = () => {
   return (
     <div className="dashboard">
       <aside className="sidebar">
-        <div className="sidebar-header">
-          <h2>
-            <i className="fas fa-store"></i> Fashion Store
-          </h2>
-          <p>ប្រព័ន្ធគ្រប់គ្រងបុគ្គលិក</p>
+        <div className="sidebar-header" style={{ display: "flex", alignItems: "center" }}>
+          <img src={logo} alt="" style={{ width: "60px", height: "60px" }} />
+          <div style={{ marginLeft: "10px" }}>
+          <h2>Fashion Store</h2>
+          <p>ប្រព័ន្ធគ្រប់គ្រងហាង</p>
+          </div>
         </div>
 
         <nav className="sidebar-menu">
@@ -74,7 +76,7 @@ const Dashboard = () => {
         </nav>
 
         <div className="sidebar-footer">
-         {logoutError && <div className="logout-error">{logoutError}</div>}
+          {logoutError && <div className="logout-error">{logoutError}</div>}
           <button
             className="logout-btn"
             onClick={handleLogout}

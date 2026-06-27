@@ -11,4 +11,6 @@ export interface Product {
     stock: number;
     rating: number;
     categoryId: number;
+    // color?: string;
+    // size?: string;
 }

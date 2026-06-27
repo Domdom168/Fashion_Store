@@ -143,8 +143,8 @@ const CreateProduct = ({
     return <div>Error loading categories: {categoriesError}</div>;
   return (
     <>
-      <div  className="modal show">
-        <div className="modal-content" style={{maxWidth:"700px"}}>
+      <div className="modal show">
+        <div className="modal-content" style={{ maxWidth: "600px" }}>
           <div className="modal-header">
             <h2 id="modalTitle">
               <i className="fas fa-plus"></i>{" "}
@@ -205,6 +205,29 @@ const CreateProduct = ({
                   onChange={handleChange}
                 />
               </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="Color">ពណ៌</label>
+              <input
+                type="text"
+                id="Color"
+                name="Color"
+                className="form-control"
+                // value={formData.Color}
+                onChange={handleChange}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="Size">ទំហំ</label>
+              <input
+                type="text"
+                id="Size"
+                name="Size"
+                className="form-control"
+                // value={formData.Size}
+                onChange={handleChange}
+              />
             </div>
 
             <div className="form-group">

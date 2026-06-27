@@ -11,16 +11,16 @@ import {
   InventoryManagement,
 } from "../pages";
 import InventoryCard from "../pages/inventory/InventoryCard";
-import SaleReportCard from "../pages/saleReport/SaleReportCard";
+// import SaleReportCard from "../pages/saleReport/SaleReportCard";
 import AdminLogin from "../components/login/AdminLogin";
 import ProtectedLayout from "../components/ProtectedLayout";
-import Unauthorized from "../components/Unauthorized ";
+import Unauthorized from "../components/Unauthorized";
 const routersPages = createBrowserRouter([
   {
     path: "/login",
     element: <AdminLogin />,
   },
-    {
+  {
     path: "/unauthorized",
     element: <Unauthorized />,
   },
@@ -46,24 +46,24 @@ const routersPages = createBrowserRouter([
       {
         path: "salesReports",
         element: <SalesReports />,
-        children: [
-          {
-            index: true,
-            element: <SaleReportCard filter="daily-reports" />,
-          },
-          {
-            path: "monthly-reports",
-            element: <SaleReportCard filter="monthly-reports" />,
-          },
-          {
-            path: "annual-reports",
-            element: <SaleReportCard filter="annual-reports" />,
-          },
-          {
-            path: "on-demand-reports",
-            element: <SaleReportCard filter="on-demand-reports" />,
-          },
-        ],
+        // children: [
+        //   {
+        //     index: true,
+        //     element: <SaleReportCard filter="daily-reports" />,
+        //   },
+        //   {
+        //     path: "monthly-reports",
+        //     element: <SaleReportCard filter="monthly-reports" />,
+        //   },
+        //   {
+        //     path: "annual-reports",
+        //     element: <SaleReportCard filter="annual-reports" />,
+        //   },
+        //   {
+        //     path: "on-demand-reports",
+        //     element: <SaleReportCard filter="on-demand-reports" />,
+        //   },
+        // ],
       },
       {
         path: "categories",

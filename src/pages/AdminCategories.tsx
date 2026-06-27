@@ -155,7 +155,7 @@ const AdminCategories: React.FC = () => {
                 <i className="fas fa-star"></i>
               </div>
               <div className="stat-info">
-                <h3 id="mostPopular">{mostPopularCategoryName}</h3>
+                <h4>{mostPopularCategoryName}</h4>
                 <p>ពិន្ទុមធ្យម: {mostPopularCategoryRating}</p>
               </div>
             </div>
@@ -170,7 +170,6 @@ const AdminCategories: React.FC = () => {
               </div>
             </div>
           </div>
-
           {/* <!-- Action Bar --> */}
           <div className="card">
             <div

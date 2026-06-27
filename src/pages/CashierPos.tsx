@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Product } from "../types/Products";
 import { fetchProducts } from "../services/ProductService";
-import CashierCheckOut from "../components/cashier/CashierCheckOut.tsx";
-import { useAuth } from "../context/AuthContext.tsx";
+import CashierCheckOut from "../components/cashier/CashierCheckOut";
+import { useAuth } from "../context/AuthContext";
 const CashierPos = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -28,12 +28,17 @@ const CashierPos = () => {
   }, []);
 
   const addToCart = (product: Product) => {
+    if (product.stock <= 0) return;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? {
+                ...item,
+                quantity: Math.min(item.quantity + 1, product.stock),
+              }
             : item,
         );
       } else {
@@ -46,7 +51,10 @@ const CashierPos = () => {
     setCart((prev) =>
       prev.map((item) =>
         item.product.id === id
-          ? { ...item, quantity: item.quantity + 1 }
+          ? {
+              ...item,
+              quantity: Math.min(item.quantity + 1, item.product.stock),
+            }
           : item,
       ),
     );
@@ -166,6 +174,10 @@ const CashierPos = () => {
                         key={p.id}
                         className="product-card-pos"
                         onClick={() => addToCart(p)}
+                        style={{
+                          opacity: p.stock === 0 ? 0.45 : 1,
+                          cursor: p.stock === 0 ? "not-allowed" : "pointer",
+                        }}
                       >
                         <img
                           src={`https://localhost:7000${p.imageUrl}`}
@@ -180,7 +192,7 @@ const CashierPos = () => {
                             opacity: 0.9,
                           }}
                         >
-                          Stock: {p.stock}
+                          {p.stock > 0 ? `Stock: ${p.stock}` : "Out of stock"}
                         </div>
                       </div>
                     ))
@@ -278,6 +290,15 @@ const CashierPos = () => {
         <CashierCheckOut
           onClose={() => setShowCheckout(false)}
           total={totalAmount}
+          items={cart.map((item) => ({
+            id: item.product.id,
+            productId: item.product.id,
+            productName: item.product.nameKhmer,
+            productImage: item.product.imageUrl,
+            price: item.product.price,
+            quantity: item.quantity,
+            subtotal: item.product.price * item.quantity,
+          }))}
         />
       )}
     </>

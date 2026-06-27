@@ -30,7 +30,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
         <div className="modal-header">
           <h3>{title}</h3>
           <button className="close-modal" onClick={onClose} aria-label="Close">
-            ×
+            <i className="fas fa-times"></i>
           </button>
         </div>
         <div className="modal-body">{children}</div>
