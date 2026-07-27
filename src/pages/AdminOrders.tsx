@@ -1,12 +1,27 @@
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState, useCallback } from "react";
 import Modal from "../components/Modal";
+import Toast from "../components/Toast";
 import {
   fetchOrders,
   updateOrderStatus,
   deleteOrder,
 } from "../services/orderService";
 import type { Order } from "../types/order";
+import { createNotification } from "../services/notificationService";
+import type {
+  CreateNotificationInput,
+  NotificationType,
+} from "../types/notification";
+
+const emptyNotification = (): Omit<CreateNotificationInput, "userId"> => ({
+  titleKhmer: "",
+  titleEnglish: "",
+  messageKhmer: "",
+  messageEnglish: "",
+  type: "promotion",
+});
+
 const AdminOrders = () => {
   const { user } = useAuth();
 
@@ -19,8 +34,26 @@ const AdminOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [notificationOrder, setNotificationOrder] = useState<Order | null>(null);
+  const [notification, setNotification] = useState(emptyNotification);
+  const [isSendingNotification, setIsSendingNotification] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
 
   const closeModal = () => setSelectedOrder(null);
+  const closeNotificationModal = () => {
+    if (isSendingNotification) return;
+    setNotificationOrder(null);
+    setNotification(emptyNotification());
+  };
+
+  const openNotificationModal = (order: Order) => {
+    if (!order.userId) return;
+    setNotificationOrder(order);
+    setNotification(emptyNotification());
+  };
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -83,6 +116,50 @@ const AdminOrders = () => {
       alert("Delete failed");
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleNotificationChange = (
+    field: keyof Omit<CreateNotificationInput, "userId">,
+    value: string,
+  ) => {
+    setNotification((current) => ({
+      ...current,
+      [field]: value as NotificationType,
+    }));
+  };
+
+  const handleSendNotification = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (!notificationOrder?.userId) return;
+
+    const hasEmptyField = Object.entries(notification).some(([, value]) =>
+      typeof value === "string" ? !value.trim() : false,
+    );
+    if (hasEmptyField) {
+      setToast({ message: "Please complete every notification field.", type: "error" });
+      return;
+    }
+
+    setIsSendingNotification(true);
+    try {
+      await createNotification({ userId: notificationOrder.userId, ...notification });
+      setNotificationOrder(null);
+      setNotification(emptyNotification());
+      setToast({
+        message: `Notification sent to ${notificationOrder.customerName}.`,
+        type: "success",
+      });
+    } catch (error) {
+      console.error(error);
+      setToast({
+        message: "Could not send the notification. Please try again.",
+        type: "error",
+      });
+    } finally {
+      setIsSendingNotification(false);
     }
   };
 
@@ -279,6 +356,21 @@ const AdminOrders = () => {
                             >
                               <i className="fas fa-eye"></i>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => openNotificationModal(order)}
+                              disabled={!order.userId}
+                              className="btn btn-action"
+                              aria-label={`Send notification to ${order.customerName}`}
+                              title={
+                                order.userId
+                                  ? "Send notification"
+                                  : "This order is not linked to a customer account"
+                              }
+                              style={{ color: "#2563eb" }}
+                            >
+                              <i className="fas fa-bell"></i>
+                            </button>
                             {order.status === "pending" && (
                               <button
                                 onClick={() =>
@@ -377,6 +469,75 @@ const AdminOrders = () => {
           </div>
         )}
       </Modal>
+
+      <Modal
+        isOpen={!!notificationOrder}
+        onClose={closeNotificationModal}
+        title="Send customer notification"
+      >
+        {notificationOrder && (
+          <form className="notification-form" onSubmit={handleSendNotification}>
+            <div className="notification-form__recipient">
+              <div className="notification-form__recipient-icon">
+                <i className="fas fa-bell" />
+              </div>
+              <div>
+                <strong>{notificationOrder.customerName}</strong>
+                <span>Customer ID #{notificationOrder.userId} · Order #{notificationOrder.id}</span>
+              </div>
+            </div>
+
+            <label className="notification-form__field">
+              <span>Notification type</span>
+              <select
+                value={notification.type}
+                onChange={(event) => handleNotificationChange("type", event.target.value)}
+                disabled={isSendingNotification}
+              >
+                <option value="promotion">Promotion</option>
+                <option value="order">Order update</option>
+                <option value="general">General</option>
+              </select>
+            </label>
+
+            <div className="notification-form__grid">
+              <label className="notification-form__field">
+                <span>Title (Khmer)</span>
+                <input value={notification.titleKhmer} onChange={(event) => handleNotificationChange("titleKhmer", event.target.value)} placeholder="ឧ. បញ្ចុះតម្លៃពិសេស" disabled={isSendingNotification} />
+              </label>
+              <label className="notification-form__field">
+                <span>Title (English)</span>
+                <input value={notification.titleEnglish} onChange={(event) => handleNotificationChange("titleEnglish", event.target.value)} placeholder="e.g. Special Discount" disabled={isSendingNotification} />
+              </label>
+            </div>
+
+            <label className="notification-form__field">
+              <span>Message (Khmer)</span>
+              <textarea value={notification.messageKhmer} onChange={(event) => handleNotificationChange("messageKhmer", event.target.value)} placeholder="សរសេរសារសម្រាប់អតិថិជន..." rows={3} disabled={isSendingNotification} />
+            </label>
+            <label className="notification-form__field">
+              <span>Message (English)</span>
+              <textarea value={notification.messageEnglish} onChange={(event) => handleNotificationChange("messageEnglish", event.target.value)} placeholder="Write a clear message for the customer..." rows={3} disabled={isSendingNotification} />
+            </label>
+
+            <div className="notification-form__actions">
+              <button type="button" className="btn btn-secondary" onClick={closeNotificationModal} disabled={isSendingNotification}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={isSendingNotification}>
+                <i className={`fas ${isSendingNotification ? "fa-spinner fa-spin" : "fa-paper-plane"}`} />
+                {isSendingNotification ? " Sending..." : " Send notification"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
     </>
   );
 };

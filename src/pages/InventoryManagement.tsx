@@ -1,12 +1,17 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
+import api from "../services/api";
 import { fetchProducts } from "../services/ProductService";
 import { type Product } from "../types/Products";
 import { useAuth } from "../context/AuthContext";
+import { type ProductVariant } from "../services/productVariantService";
 
 const InventoryManagement = () => {
   const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
+  const [variantMap, setVariantMap] = useState<
+    Record<number, ProductVariant[]>
+  >({});
   const [searchTerm, setSearchTerm] = useState("");
   const { user } = useAuth();
   // Check if we're on the inventory index route
@@ -15,19 +20,47 @@ const InventoryManagement = () => {
   useEffect(() => {
     const loadProducts = async () => {
       try {
-        const data = await fetchProducts();
-        setProducts(data);
+        const [nextProducts, variantResponse] = await Promise.all([
+          fetchProducts(),
+          api.get<ProductVariant[]>("/ProductVariants"),
+        ]);
+
+        const grouped = (variantResponse.data ?? []).reduce<
+          Record<number, ProductVariant[]>
+        >((acc, variant) => {
+          const productId = variant.productId;
+          if (!acc[productId]) {
+            acc[productId] = [];
+          }
+          acc[productId].push(variant);
+          return acc;
+        }, {});
+
+        setProducts(nextProducts);
+        setVariantMap(grouped);
       } catch (error) {
         console.error("Failed to fetch products:", error);
       }
     };
-    loadProducts();
+    void loadProducts();
   }, []);
 
-  const lowStockCount = products.filter((p) => p.stock <= 10).length;
+  const getProductStock = (product: Product) => {
+    const variants = variantMap[product.id] ?? [];
+    if (variants.length === 0) {
+      return product.stock;
+    }
+
+    return variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
+  };
+
+  const lowStockCount = products.filter((p) => getProductStock(p) <= 10).length;
   const totalProducts = products.length;
-  const inStockCount = products.filter((p) => p.stock > 0).length;
-  const stockValue = products.reduce((sum, p) => sum + p.price * p.stock, 0);
+  const inStockCount = products.filter((p) => getProductStock(p) > 0).length;
+  const stockValue = products.reduce(
+    (sum, p) => sum + p.price * getProductStock(p),
+    0,
+  );
 
   return (
     <>
@@ -43,9 +76,7 @@ const InventoryManagement = () => {
               <i className="fas fa-user"></i>
             </div>
             <div>
-              <div style={{ fontWeight: "600" }}>
-                {user?.name || "Admin"}
-              </div>
+              <div style={{ fontWeight: "600" }}>{user?.name || "Admin"}</div>
               <div style={{ fontSize: "12px", color: "#6b7280" }}>
                 {user?.email}
               </div>

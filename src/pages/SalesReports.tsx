@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import html2canvas from "html2canvas";
+import * as XLSX from "xlsx";
 import SalesChart from "../components/SalesChart";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -231,51 +232,57 @@ const SalesReports = () => {
     return "daily";
   }, [activeTab, rangeDays]);
 
-  const loadSalesReport = async (range = currentRange) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [summaryData, salesData] = await Promise.all([
-        fetchSalesSummary(range.fromDate, range.toDate).catch(() => null),
-        fetchSales().catch((err) => {
-          console.error("Failed to fetch sales:", err);
-          return [] as Sale[];
-        }),
-      ]);
+  const loadSalesReport = useCallback(
+    async (range = currentRange) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [summaryData, salesData] = await Promise.all([
+          fetchSalesSummary(range.fromDate, range.toDate).catch(() => null),
+          fetchSales().catch((err) => {
+            console.error("Failed to fetch sales:", err);
+            return [] as Sale[];
+          }),
+        ]);
 
-      const orders = salesData || [];
-      setAllOrders(orders);
-      setRangeLabel(range.label);
+        const orders = salesData || [];
+        setAllOrders(orders);
+        setRangeLabel(range.label);
 
-      if (summaryData) {
-        setSummary(summaryData);
-      } else {
-        const filtered = filterOrdersByRange(
-          orders,
-          range.fromDate,
-          range.toDate,
-        );
-        setSummary(
-          buildSummaryFromOrders(filtered, range.fromDate, range.toDate),
-        );
+        if (summaryData) {
+          setSummary(summaryData);
+        } else {
+          const filtered = filterOrdersByRange(
+            orders,
+            range.fromDate,
+            range.toDate,
+          );
+          setSummary(
+            buildSummaryFromOrders(filtered, range.fromDate, range.toDate),
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        setError("Failed to load sales report data. សូមព្យាយាមម្តងទៀត។");
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error(err);
-      setError("Failed to load sales report data. សូមព្យាយាមម្តងទៀត។");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadSalesReport(currentRange);
-  }, []);
+    },
+    [currentRange],
+  );
 
   useEffect(() => {
     if (activeTab !== "custom") {
       void loadSalesReport(currentRange);
     }
-  }, [activeTab, selectedDate, selectedMonth, selectedYear]);
+  }, [
+    activeTab,
+    selectedDate,
+    selectedMonth,
+    selectedYear,
+    currentRange,
+    loadSalesReport,
+  ]);
 
   const handleTabChange = (tab: ReportTab) => {
     setActiveTab(tab);
@@ -311,8 +318,20 @@ const SalesReports = () => {
       )[0]?.[0] || "N/A"
     : "N/A";
 
-  const exportCsv = () => {
-    const rows = [
+  const exportExcel = () => {
+    const summaryRows = [
+      ["TOTAL SUMMARY"],
+      ["Total Orders", filteredOrders.length],
+      ["Total Revenue", `$${(summary?.totalRevenue ?? 0).toFixed(2)}`],
+      [
+        "Average Order Value",
+        `$${(summary?.averageOrderValue ?? 0).toFixed(2)}`,
+      ],
+      ["Top Payment Method", topPaymentMethod],
+      [],
+    ];
+
+    const wsData = [
       ["Sales Report", "របាយការណ៍លក់"],
       [
         "Report type",
@@ -325,7 +344,8 @@ const SalesReports = () => {
               : "Custom",
       ],
       ["Period", rangeLabel],
-      [],
+      ["Generated", new Date().toLocaleString()],
+      ...summaryRows,
       [
         "Date",
         "Order #",
@@ -346,67 +366,89 @@ const SalesReports = () => {
       ]),
     ];
 
-    const csvContent = rows
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
-      )
-      .join("\r\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `sales-report-${currentRange.fromDate}-${currentRange.toDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sales Report");
+    XLSX.writeFile(
+      wb,
+      `sales-report-${currentRange.fromDate}-${currentRange.toDate}.xlsx`,
+    );
   };
 
-  const exportPdf = () => {
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
-    doc.setFontSize(18);
-    doc.text("Sales Report", 40, 48);
-    doc.setFontSize(10);
-    doc.text(`Period: ${rangeLabel}`, 40, 68);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 40, 84);
+  const exportPdf = async () => {
+    const element = document.querySelector(
+      ".card.sales-table",
+    ) as HTMLElement | null;
+    if (!element) {
+      return;
+    }
 
-    autoTable(doc, {
-      startY: 104,
-      head: [
-        [
-          "Date",
-          "Order #",
-          "Customer",
-          "Cashier",
-          "Method",
-          "Amount",
-          "Status",
-        ],
-      ],
-      body: filteredOrders.map((order) => [
-        new Date(order.saleDate || order.createdAt).toLocaleDateString("en-GB"),
-        `#${order.orderId ?? order.phone}`,
-        order.customerName || "-",
-        order.cashierName || user?.name || "-",
-        order.paymentMethod,
-        `$${order.totalAmount.toFixed(2)}`,
-        order.status,
-      ]),
-      margin: { left: 40, right: 40, bottom: 40 },
-      styles: {
-        fontSize: 9,
-        cellPadding: 5,
-        overflow: "linebreak",
-      },
-      headStyles: {
-        fillColor: [102, 126, 234],
-        textColor: 255,
-        fontStyle: "bold",
-      },
-    });
+    const canvas = await html2canvas(element, { scale: 2, useCORS: true });
 
-    doc.save(
+    const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    const pageHeight = pdf.internal.pageSize.getHeight();
+
+    let position = 0;
+    pdf.setFillColor(245, 247, 250);
+    pdf.rect(0, 0, pdfWidth, 120, "F");
+    pdf.setFontSize(18);
+    pdf.setTextColor(17, 24, 39);
+    pdf.text("Sales Report", 40, 40);
+    pdf.setFontSize(10);
+    pdf.setTextColor(75, 85, 99);
+    pdf.text(`Period: ${rangeLabel}`, 40, 60);
+    pdf.text(`Generated: ${new Date().toLocaleString()}`, 40, 76);
+
+    pdf.setFontSize(11);
+    pdf.setTextColor(37, 99, 235);
+    pdf.text(`Total Orders: ${filteredOrders.length}`, 40, 102);
+    pdf.text(
+      `Total Revenue: $${(summary?.totalRevenue ?? 0).toFixed(2)}`,
+      180,
+      102,
+    );
+    pdf.text(
+      `Average Order Value: $${(summary?.averageOrderValue ?? 0).toFixed(2)}`,
+      340,
+      102,
+    );
+
+    while (position < pdfHeight) {
+      const srcY = (position / pdfHeight) * canvas.height;
+      const remainingHeight = Math.min(
+        canvas.height - srcY,
+        (pageHeight - 140) * (canvas.width / pdfWidth),
+      );
+
+      const tmpCanvas = document.createElement("canvas");
+      tmpCanvas.width = canvas.width;
+      tmpCanvas.height = remainingHeight;
+      const ctx = tmpCanvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(
+          canvas,
+          0,
+          srcY,
+          canvas.width,
+          remainingHeight,
+          0,
+          0,
+          canvas.width,
+          remainingHeight,
+        );
+        const imgSlice = tmpCanvas.toDataURL("image/png");
+        const slicePdfHeight = (remainingHeight * pdfWidth) / canvas.width;
+        pdf.addImage(imgSlice, "PNG", 0, 120, pdfWidth, slicePdfHeight);
+      }
+
+      position += (remainingHeight * pdfWidth) / canvas.width;
+
+      if (position < pdfHeight) pdf.addPage();
+    }
+
+    pdf.save(
       `sales-report-${currentRange.fromDate}-${currentRange.toDate}.pdf`,
     );
   };
@@ -588,7 +630,7 @@ const SalesReports = () => {
           <button
             type="button"
             className="export-btn excel"
-            onClick={exportCsv}
+            onClick={exportExcel}
             disabled={loading}
           >
             <i className="fas fa-file-excel"></i> Export Excel

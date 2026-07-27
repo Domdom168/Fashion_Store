@@ -1,6 +1,6 @@
 import { useAuth } from "../context/AuthContext";
 import { useUsers } from "../hooks/useUsers";
-import {type User } from "../types/user";
+import { type User } from "../types/user";
 import { useState, useCallback } from "react";
 import { formatDate } from "../utils/date";
 import Modal from "../components/Modal";
@@ -27,7 +27,7 @@ const AdminUsers = () => {
         setDeletingUserId(null);
       }
     },
-    [deleteUser, refresh]
+    [deleteUser, refresh],
   );
 
   const handleView = (user: User) => setSelectedUser(user);
@@ -38,7 +38,7 @@ const AdminUsers = () => {
     (u) =>
       u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.phone && u.phone.includes(searchTerm))
+      (u.phone && u.phone.includes(searchTerm)),
   );
 
   // Stats
@@ -48,7 +48,8 @@ const AdminUsers = () => {
     const date = new Date(u.createdAt);
     const now = new Date();
     return (
-      date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear()
+      date.getMonth() === now.getMonth() &&
+      date.getFullYear() === now.getFullYear()
     );
   }).length;
 
@@ -67,7 +68,9 @@ const AdminUsers = () => {
           </div>
           <div>
             <div style={{ fontWeight: "600" }}>{user?.name || "Admin"}</div>
-            <div style={{ fontSize: "12px", color: "#6b7280" }}>{user?.email}</div>
+            <div style={{ fontSize: "12px", color: "#6b7280" }}>
+              {user?.email}
+            </div>
           </div>
         </div>
       </div>
@@ -103,7 +106,10 @@ const AdminUsers = () => {
 
         {/* Search Bar */}
         <div className="card">
-          <div className="search-box" style={{ maxWidth: "400px", margin: "0" }}>
+          <div
+            className="search-box"
+            style={{ maxWidth: "400px", margin: "0" }}
+          >
             <i className="fas fa-search"></i>
             <input
               type="text"
@@ -152,8 +158,28 @@ const AdminUsers = () => {
                       <tr key={u.id}>
                         <td>#{u.id}</td>
                         <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            <div className="user-initial" style={{ width: "35px", height: "35px", background: "linear-gradient(135deg, #667eea, #764ba2)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: "600" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "10px",
+                            }}
+                          >
+                            <div
+                              className="user-initial"
+                              style={{
+                                width: "35px",
+                                height: "35px",
+                                background:
+                                  "linear-gradient(135deg, #667eea, #764ba2)",
+                                borderRadius: "50%",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                color: "white",
+                                fontWeight: "600",
+                              }}
+                            >
                               {u.name.charAt(0).toUpperCase()}
                             </div>
                             <div style={{ fontWeight: "600" }}>{u.name}</div>
@@ -163,7 +189,10 @@ const AdminUsers = () => {
                         <td>{u.phone || "—"}</td>
                         <td>{formatDate(u.createdAt)}</td>
                         <td>
-                          <div className="action-buttons" style={{ display: "flex", gap: "5px" }}>
+                          <div
+                            className="action-buttons"
+                            style={{ display: "flex", gap: "5px" }}
+                          >
                             <button
                               className="btn btn-action"
                               onClick={() => handleView(u)}
@@ -196,15 +225,31 @@ const AdminUsers = () => {
       </div>
 
       {/* View User Modal */}
-      <Modal isOpen={!!selectedUser} onClose={closeModal} title="ព័ត៌មានអ្នកប្រើប្រាស់">
+      <Modal
+        isOpen={!!selectedUser}
+        onClose={closeModal}
+        title="ព័ត៌មានអ្នកប្រើប្រាស់"
+      >
         {selectedUser && (
           <div className="user-details">
-            <p><strong>ID:</strong> {selectedUser.id}</p>
-            <p><strong>ឈ្មោះ:</strong> {selectedUser.name}</p>
-            <p><strong>អ៊ីមែល:</strong> {selectedUser.email}</p>
-            <p><strong>ទូរស័ព្ទ:</strong> {selectedUser.phone || "N/A"}</p>
-            <p><strong>តួនាទី:</strong> {selectedUser.role || "user"}</p>
-            <p><strong>ចុះឈ្មោះ:</strong> {formatDate(selectedUser.createdAt)}</p>
+            <p>
+              <strong>ID:</strong> {selectedUser.id}
+            </p>
+            <p>
+              <strong>ឈ្មោះ:</strong> {selectedUser.name}
+            </p>
+            <p>
+              <strong>អ៊ីមែល:</strong> {selectedUser.email}
+            </p>
+            <p>
+              <strong>ទូរស័ព្ទ:</strong> {selectedUser.phone || "N/A"}
+            </p>
+            <p>
+              <strong>តួនាទី:</strong> {selectedUser.role || "user"}
+            </p>
+            <p>
+              <strong>ចុះឈ្មោះ:</strong> {formatDate(selectedUser.createdAt)}
+            </p>
           </div>
         )}
       </Modal>
@@ -212,8 +257,15 @@ const AdminUsers = () => {
   );
 };
 
+interface StatCardProps {
+  title: string;
+  value: string | number;
+  icon: string;
+  variant: string;
+}
+
 // Helper components (can be in separate files)
-const StatCard = ({ title, value, icon, variant }: any) => (
+const StatCard = ({ title, value, icon, variant }: StatCardProps) => (
   <div className={`stat-card ${variant}`}>
     <div className="stat-icon">
       <i className={`fas fa-${icon}`}></i>

@@ -81,7 +81,9 @@ function AddEditStaffManagement({
     return !isValid;
   }, [formData, editingStaff, loading]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
@@ -120,8 +122,19 @@ function AddEditStaffManagement({
       }
       success?.();
       onCloseModal();
-    } catch (error: any) {
-      alert(error?.response?.data?.message || error?.message || "Failed to save staff member");
+    } catch (error: unknown) {
+      const message =
+        typeof error === "object" &&
+        error !== null &&
+        "response" in error &&
+        typeof (error as { response?: { data?: { message?: string } } })
+          .response?.data?.message === "string"
+          ? (error as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : error instanceof Error
+            ? error.message
+            : "Failed to save staff member";
+      alert(message);
     } finally {
       setLoading(false);
     }
@@ -137,35 +150,75 @@ function AddEditStaffManagement({
         <form onSubmit={handleSubmit} autoComplete="off">
           <div className="form-group">
             <label>ឈ្មោះ *</label>
-            <input type="text" name="name" value={formData.name} onChange={handleChange} required />
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+            />
           </div>
           <div className="form-group">
             <label>អ៊ីមែល *</label>
-            <input type="email" name="email" value={formData.email} onChange={handleChange} required />
+            <input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
           </div>
           {!editingStaff && (
             <div className="form-group">
               <label>ពាក្យសម្ងាត់ *</label>
-              <input type="password" name="password" value={formData.password} onChange={handleChange} autoComplete="new-password" required />
+              <input
+                type="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                autoComplete="new-password"
+                required
+              />
             </div>
           )}
           <div className="form-group">
             <label>លេខទូរសព្ទ *</label>
-            <input type="tel" name="phone" value={formData.phone} onChange={handleChange} required />
+            <input
+              type="tel"
+              name="phone"
+              value={formData.phone}
+              onChange={handleChange}
+              required
+            />
           </div>
           <div className="form-group">
             <label>តួនាទី *</label>
-            <select name="role" value={formData.role} onChange={handleChange} required>
+            <select
+              name="role"
+              value={formData.role}
+              onChange={handleChange}
+              required
+            >
               <option value="admin">Admin</option>
               <option value="cashier">Cashier</option>
             </select>
           </div>
           <div className="modal-actions">
-            <button type="button" className="btn-cancel" onClick={onCloseModal} disabled={loading}>
+            <button
+              type="button"
+              className="btn-cancel"
+              onClick={onCloseModal}
+              disabled={loading}
+            >
               <i className="fas fa-times"></i> បោះបង់
             </button>
-            <button type="submit" className="btn-confirm" disabled={isSaveDisabled}>
-              <i className="fas fa-check"></i> {loading ? "កំពុងរក្សាទុក..." : "រក្សាទុក"}
+            <button
+              type="submit"
+              className="btn-confirm"
+              disabled={isSaveDisabled}
+            >
+              <i className="fas fa-check"></i>{" "}
+              {loading ? "កំពុងរក្សាទុក..." : "រក្សាទុក"}
             </button>
           </div>
         </form>

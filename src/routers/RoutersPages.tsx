@@ -4,6 +4,7 @@ import {
   AdminDashboard,
   AdminOrders,
   AdminProducts,
+  AdminReviews,
   CashierPos,
   SalesReports,
   StaffManagement,
@@ -98,6 +99,10 @@ const routersPages = createBrowserRouter([
       {
         path: "staffManagement",
         element: <StaffManagement />,
+      },
+      {
+        path: "adminReviews",
+        element: <AdminReviews />,
       },
     ],
   },

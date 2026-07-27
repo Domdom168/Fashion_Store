@@ -2,14 +2,21 @@ import { useEffect, useState } from "react";
 import { type Product } from "../types/Products";
 import { fetchProducts } from "../services/ProductService";
 import CreateProduct from "../components/ProductFormModal";
+import ProductVariantManager from "../components/ProductVariantManager";
 import { useProductDelete } from "../hooks/useProductDelete";
 import { useAuth } from "../context/AuthContext";
+import {
+  getDiscountedPrice,
+  getDiscountLabel,
+  isDiscountActive,
+} from "../utils/productDiscount";
 const AdminProducts = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [openCreateProduct, setOpenCreateProduct] = useState<boolean>(false);
+  const [variantProduct, setVariantProduct] = useState<Product | null>(null);
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const { user } = useAuth();
@@ -80,6 +87,14 @@ const AdminProducts = () => {
 
   const handleModalSuccess = () => {
     loadProducts(); // refresh list
+  };
+
+  const handleOpenVariants = (product: Product) => {
+    setVariantProduct(product);
+  };
+
+  const handleCloseVariants = () => {
+    setVariantProduct(null);
   };
 
   if (loading) return <div>Loading product...</div>;
@@ -183,6 +198,11 @@ const AdminProducts = () => {
                         descriptionEnglish,
                         descriptionKhmer,
                         categoryId,
+                        discountedPrice,
+                        discountType,
+                        discountValue,
+                        discountStartDate,
+                        discountEndDate,
                       }: Product) => (
                         <tr key={id}>
                           <td>#{id}</td>
@@ -206,7 +226,38 @@ const AdminProducts = () => {
                           </td>
                           <td>{categoryKhmer || categoryEnglish}</td>
                           <td style={{ fontWeight: 600 }}>
-                            ${price.toFixed(2)}
+                            {(() => {
+                              const product = {
+                                id,
+                                imageUrl,
+                                price,
+                                stock,
+                                rating,
+                                categoryEnglish,
+                                categoryKhmer,
+                                nameEnglish,
+                                nameKhmer,
+                                descriptionEnglish,
+                                descriptionKhmer,
+                                categoryId,
+                                discountedPrice,
+                                discountType,
+                                discountValue,
+                                discountStartDate,
+                                discountEndDate,
+                              };
+                              const salePrice = getDiscountedPrice(product);
+                              const active = isDiscountActive(product);
+                              return active ? (
+                                <div>
+                                  <div style={{ color: "#dc2626" }}>${salePrice.toFixed(2)}</div>
+                                  <div style={{ fontSize: "12px", color: "#94a3b8", textDecoration: "line-through", fontWeight: 400 }}>${price.toFixed(2)}</div>
+                                  <div style={{ fontSize: "11px", color: "#15803d", marginTop: "2px" }}>{getDiscountLabel(product)}</div>
+                                </div>
+                              ) : (
+                                `$${price.toFixed(2)}`
+                              );
+                            })()}
                           </td>
                           <td>
                             <span
@@ -246,6 +297,11 @@ const AdminProducts = () => {
                                     descriptionEnglish,
                                     descriptionKhmer,
                                     categoryId, // This
+                                    discountedPrice,
+                                    discountType,
+                                    discountValue,
+                                    discountStartDate,
+                                    discountEndDate,
                                   });
                                 }}
                               >
@@ -253,6 +309,34 @@ const AdminProducts = () => {
                                   className="fas fa-edit"
                                   style={{ fontSize: "23px" }}
                                 ></i>
+                              </button>
+                              <button
+                                className="btn btn-action"
+                                onClick={() =>
+                                  handleOpenVariants({
+                                    id,
+                                    imageUrl,
+                                    price,
+                                    stock,
+                                    rating,
+                                    categoryEnglish,
+                                    categoryKhmer,
+                                    nameEnglish,
+                                    nameKhmer,
+                                    descriptionEnglish,
+                                    descriptionKhmer,
+                                    categoryId,
+                                    discountedPrice,
+                                    discountType,
+                                    discountValue,
+                                    discountStartDate,
+                                    discountEndDate,
+                                  })
+                                }
+                                title="Manage colors and sizes"
+                                style={{ minWidth: "95px" }}
+                              >
+                                <i className="fas fa-layer-group"></i> Variants
                               </button>
                               <button
                                 className="btn btn-danger"
@@ -278,7 +362,6 @@ const AdminProducts = () => {
                       </td>
                     </tr>
                   )}
-                
                 </tbody>
               </table>
             </div>
@@ -292,6 +375,18 @@ const AdminProducts = () => {
           onSuccess={handleModalSuccess}
           productToEdit={editingProduct}
           onClose={handleModalClose}
+        />
+      )}
+
+      {variantProduct && (
+        <ProductVariantManager
+          isOpen={Boolean(variantProduct)}
+          onClose={handleCloseVariants}
+          productId={variantProduct.id}
+          productName={
+            variantProduct.nameEnglish || variantProduct.nameKhmer || "Product"
+          }
+          stock={variantProduct.stock}
         />
       )}
     </>

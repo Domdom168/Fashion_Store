@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { createOrder } from "../../services/orderService";
+import { createOrder, updateOrderStatus } from "../../services/orderService";
 import type { CartItem } from "../../types/cart";
-
+import bakong from "../../assets/bakogn3.jpg";
 interface CashierCheckOutProps {
   onClose: () => void;
   total: number;
@@ -64,7 +64,9 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
   const receiptLines = useMemo(
     () =>
       items.map((item) => ({
-        label: item.productName,
+        label: [item.productName, item.selectedSize, item.selectedColorName]
+          .filter(Boolean)
+          .join(" • "),
         quantity: item.quantity,
         lineTotal: item.price * item.quantity,
       })),
@@ -72,9 +74,9 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
   );
 
   const handlePrintReceipt = (orderId?: string) => {
-    const printWindow = window.open("", "Receipt", "width=400,height=600");
+    const printWindow = window.open("", "វិក្កយបត្រ", "width=400,height=600");
     if (!printWindow) {
-      addToast("Unable to open print window", "error");
+      addToast("មិនអាចបើកវីនដូបោះពុម្ពបានទេ", "error");
       return;
     }
 
@@ -91,7 +93,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
     const receiptHtml = `
       <html>
         <head>
-          <title>Receipt - ${orderId || "Order"}</title>
+          <title>វិក្កយបត្រ - ${orderId || "បញ្ជាទិញ"}</title>
           <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { 
@@ -149,11 +151,11 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
           <div class="receipt-container">
             <div class="header">
               <h1>🛒 Fashion Store</h1>
-              <p>Receipt</p>
+              <p>វិក្កយបត្រ</p>
               <div class="timestamp">${timestamp}</div>
             </div>
 
-            <div class="section-title">📦 Items</div>
+            <div class="section-title">📦 ទំនិញ</div>
             ${receiptLines
               .map(
                 (item, idx) =>
@@ -193,7 +195,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
 
             <div class="footer">
               <div class="thank-you">🙏 សូមអរគុណច្រើន!</div>
-              <div>Please Come Again</div>
+              <div>សូមមកម្តងទៀត</div>
             </div>
           </div>
         </body>
@@ -206,28 +208,28 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
 
     setTimeout(() => {
       printWindow.print();
-      addToast("Receipt printed", "success");
+      addToast("បានបោះពុម្ពវិក្កយបត្រ", "success");
     }, 250);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validation checks
+    // ការពិនិត្យភាពត្រឹមត្រូវ
     if (items.length === 0) {
-      addToast("စားစရာမဲ့ဘူး။ ကျေးဇူးပြု၍ အပ်ထည့်ပါ။", "error");
+      addToast("មិនមានទំនិញនៅក្នុងរទេះទេ។ សូមបន្ថែមទំនិញមុនពេលបន្ត។", "error");
       return;
     }
 
     if (paymentMethod !== "bakong" && customerCash < roundedDisplayTotal) {
       addToast(
-        `လုံလောက်တဲ့ငွေမရှိပါ။ လိုအပ်တည့် ${currencySymbol}${roundedDisplayTotal.toFixed(2)}, ရခဲ့တည့် ${currencySymbol}${customerCash.toFixed(2)}`,
+        `ប្រាក់ដែលបានទទួលមិនគ្រប់គ្រាន់ទេ។ ចំនួនដែលត្រូវបង់ ${currencySymbol}${roundedDisplayTotal.toFixed(2)} ហើយប្រាក់ដែលបានទទួល ${currencySymbol}${customerCash.toFixed(2)}`,
         "error",
       );
       return;
     }
 
-    // Show confirmation before processing
+    // បង្ហាញការបញ្ជាក់មុនពេលដំណើរការ
     if (!paymentConfirmed) {
       setPaymentConfirmed(true);
       return;
@@ -236,15 +238,18 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
     try {
       setLoading(true);
       const orderData = {
-        customerName: "Walk-in Customer",
-        phone: "N/A",
-        address: "In-Store",
+        customerName: "អតិថិជនដែលមកដោយផ្ទាល់",
+        phone: "មិនមាន",
+        address: "នៅក្នុងហាង",
         paymentMethod,
         totalAmount: total,
+        status: "completed",
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
           price: item.price,
+          selectedSize: item.selectedSize || undefined,
+          selectedColorName: item.selectedColorName || undefined,
         })),
       };
 
@@ -253,7 +258,18 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
         ? `ORD-${response.id}`
         : `ORD-${Date.now()}`;
 
-      addToast("ငွေချေခွင့်တောင်းခံလည်း အောင်မြင်ပါပြီ!", "success");
+      if (response?.id && response.status !== "completed") {
+        try {
+          await updateOrderStatus(response.id, "completed");
+        } catch (statusError) {
+          console.warn(
+            "Failed to confirm order status as completed:",
+            statusError,
+          );
+        }
+      }
+
+      addToast("ការទូទាត់បានជោគជ័យ!", "success");
 
       // Delay slightly to show success message
       setTimeout(() => {
@@ -265,10 +281,8 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
     } catch (err) {
       console.error(err);
       const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "ငွေချေခွင့်တောင်းခံတွင်ချို့ယွင်းမှုရှိ";
-      addToast(`${errorMessage}။ ကျေးဇူးပြု၍ ထပ်မံကြိုးစားပါ။`, "error");
+        err instanceof Error ? err.message : "កំហុសបានកើតឡើងក្នុងការទូទាត់";
+      addToast(`${errorMessage}។ សូមព្យាយាមម្តងទៀត។`, "error");
       setPaymentConfirmed(false);
     } finally {
       setLoading(false);
@@ -538,6 +552,59 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
           border-radius: 6px;
           font-size: 14px;
         }
+
+        .bakong-card {
+          background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+          border: 1px solid #bfdbfe;
+          border-radius: 16px;
+          padding: 16px;
+          box-shadow: 0 10px 25px rgba(59, 130, 246, 0.08);
+        }
+
+        .bakong-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 12px;
+        }
+
+        .bakong-icon {
+          width: 42px;
+          height: 42px;
+          border-radius: 12px;
+          background: linear-gradient(135deg, #2563eb, #0f766e);
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 18px;
+        }
+
+        .bakong-qr {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 14px;
+          border-radius: 14px;
+          background: white;
+          border: 1px solid #dbeafe;
+          box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .bakong-qr img {
+          width: 140px;
+          height: 140px;
+          object-fit: contain;
+          border-radius: 14px;
+        }
+
+        .bakong-caption {
+          margin-top: 10px;
+          font-size: 12px;
+          color: #0f4c81;
+          text-align: center;
+          font-weight: 600;
+        }
       `}</style>
 
       <div className="modal show">
@@ -597,6 +664,22 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                     <div key={idx} className="order-summary-item">
                       <div className="item-details">
                         <span className="product-name">{item.productName}</span>
+                        {(item.selectedSize || item.selectedColorName) && (
+                          <span
+                            className="product-qty"
+                            style={{ marginTop: "3px" }}
+                          >
+                            {item.selectedSize
+                              ? `Size: ${item.selectedSize}`
+                              : ""}
+                            {item.selectedSize && item.selectedColorName
+                              ? " • "
+                              : ""}
+                            {item.selectedColorName
+                              ? `Color: ${item.selectedColorName}`
+                              : ""}
+                          </span>
+                        )}
                         <span className="product-qty">
                           ចំនួន: {item.quantity} × {currencySymbol}
                           {getConvertedItemPrice(item.price).toFixed(2)}
@@ -670,7 +753,6 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                     className="payment-select"
                   >
                     <option value="cash">សាច់ប្រាក់</option>
-                    <option value="bank">ធនាគារ</option>
                     <option value="bakong">បាគង QR</option>
                   </select>
                 </div>
@@ -697,7 +779,8 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                     }
                     min={0}
                     step={1}
-                    placeholder={`ឧ. ${currencySymbol}${roundedDisplayTotal.toFixed(2)}`}
+                    // placeholder={`ឧ. ${currencySymbol}${roundedDisplayTotal.toFixed(2)}`}
+                  placeholder="បញ្ចូលចំនួនប្រាក់ដែលអតិថិជនបានផ្តល់"
                     disabled={loading}
                     required
                     className="payment-select"
@@ -733,28 +816,34 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
               {/* Bakong Info */}
               {paymentMethod === "bakong" && (
                 <div
-                  className="payment-info-box bakong"
+                  className="payment-info-box bakong-card"
                   style={{ marginBottom: "16px" }}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                    }}
-                  >
-                    <i className="fas fa-qrcode"></i>
-                    <span style={{ fontWeight: "600", color: "#0369a1" }}>
-                      បង់ប្រាក់តាមរយៈ QR Bakong
-                    </span>
+                  <div className="bakong-header">
+                    <div className="bakong-icon">
+                      <i className="fas fa-qrcode"></i>
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                        បង់ប្រាក់តាមរយៈ QR Bakong
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          color: "#64748b",
+                          marginTop: "2px",
+                        }}
+                      >
+                        ស្កេន QR ដើម្បីបង់ប្រាក់យ៉ាងរហ័ស
+                      </div>
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "#0c4a6e",
-                      marginTop: "8px",
-                    }}
-                  >
+
+                  <div className="bakong-qr">
+                    <img src={bakong} alt="Bakong QR Code" />
+                  </div>
+
+                  <div className="bakong-caption">
                     អតិថិជននឹងស្កេន QR ដើម្បីបង់ប្រាក់
                   </div>
                 </div>
@@ -801,7 +890,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                   }}
                 >
                   <p style={{ marginBottom: "8px" }}>
-                    <strong>ចំនួនទំនិត:</strong> {totalItems} ឯកតា
+                    <strong>ចំនួនទំនិញ:</strong> {totalItems} 
                   </p>
                   <p style={{ marginBottom: "8px" }}>
                     <strong>វិធីបង់ប្រាក់:</strong>{" "}

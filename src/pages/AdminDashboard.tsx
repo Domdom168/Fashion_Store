@@ -9,6 +9,7 @@ import type { Order } from "../types/order";
 import type { Product } from "../types/Products";
 import type { User } from "../types/user";
 import LoadingSpinner from "../components/LoadingSpinner";
+import BannerSection from "../components/BannerSection";
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -182,6 +183,8 @@ const AdminDashboard = () => {
               </div>
             </div>
           </div>
+
+          <BannerSection />
 
           <div className="section-grid">
             <div className="card">

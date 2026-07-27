@@ -28,11 +28,14 @@ const Dashboard = () => {
   return (
     <div className="dashboard">
       <aside className="sidebar">
-        <div className="sidebar-header" style={{ display: "flex", alignItems: "center" }}>
+        <div
+          className="sidebar-header"
+          style={{ display: "flex", alignItems: "center" }}
+        >
           <img src={logo} alt="" style={{ width: "60px", height: "60px" }} />
           <div style={{ marginLeft: "10px" }}>
-          <h2>Fashion Store</h2>
-          <p>ប្រព័ន្ធគ្រប់គ្រងហាង</p>
+            <h2>Fashion Store</h2>
+            <p>ប្រព័ន្ធគ្រប់គ្រងហាង</p>
           </div>
         </div>
 
@@ -72,6 +75,10 @@ const Dashboard = () => {
           <NavLink to="/staffManagement" className="menu-item">
             <i className="fas fa-user-tie"></i>
             <span>គ្រប់គ្រងបុគ្គលិក</span>
+          </NavLink>
+          <NavLink to="/adminReviews" className="menu-item">
+            <i className="fas fa-comments"></i>
+            <span>មតិពីអ្នកប្រើប្រាស់</span>
           </NavLink>
         </nav>
 

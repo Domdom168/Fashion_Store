@@ -1,5 +1,9 @@
+import type { Product } from "./Products";
+
 export interface CartItem {
-  id: number;
+  cartItemId: string;
+  id?: number;
+  product?: Product;
   productId: number;
   productName: string;
   productImage: string;
@@ -7,5 +11,7 @@ export interface CartItem {
   quantity: number;
   selectedSize?: string;
   selectedColorName?: string;
+  variantId?: number | null;
+  variantStock?: number;
   subtotal: number;
 }

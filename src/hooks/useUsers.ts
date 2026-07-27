@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { fetchAllUsers, deleteUser as apiDeleteUser } from "../services/userService";
-import {type User } from "../types/user";
+import {
+  fetchAllUsers,
+  deleteUser as apiDeleteUser,
+} from "../services/userService";
+import { type User } from "../types/user";
 
 export const useUsers = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -13,8 +16,10 @@ export const useUsers = () => {
     try {
       const data = await fetchAllUsers();
       setUsers(data);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load users");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load users";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -24,8 +29,9 @@ export const useUsers = () => {
     try {
       await apiDeleteUser(id);
       setUsers((prev) => prev.filter((u) => u.id !== id));
-    } catch (err: any) {
-      throw new Error(err?.message || "Delete failed");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Delete failed";
+      throw new Error(message);
     }
   }, []);
 

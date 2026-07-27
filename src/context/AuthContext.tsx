@@ -1,4 +1,4 @@
-
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useState, useContext, useEffect } from "react";
 import api from "../services/api";
 import { AxiosError } from "axios";
@@ -47,7 +47,9 @@ const storage = {
   },
 };
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [user, setUser] = useState<User | null>(storage.getUser()); // restore from storage
   const [loading, setLoading] = useState(false); // no initial loading call
 
@@ -66,7 +68,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return userData;
     } catch (error) {
       if (error instanceof AxiosError) {
-        throw new Error(error.response?.data?.message || error.message || "Login failed");
+        throw new Error(
+          error.response?.data?.message || error.message || "Login failed",
+        );
       }
       throw new Error("Login failed");
     } finally {
@@ -84,7 +88,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return userData;
     } catch (error) {
       if (error instanceof AxiosError) {
-        throw new Error(error.response?.data?.message || error.message || "Registration failed");
+        throw new Error(
+          error.response?.data?.message ||
+            error.message ||
+            "Registration failed",
+        );
       }
       throw new Error("Registration failed");
     } finally {

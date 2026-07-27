@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import api from "../services/api";
 import { isAxiosError } from "../types/error";
 import { type CreateProduct } from "../types/CreateProduct";
+import type { DiscountType } from "../utils/productDiscount";
 interface Category {
   id: number;
   nameKhmer?: string;
@@ -19,6 +20,10 @@ interface ProductFormData {
   rating?: number;
   imageFile: File;
   additionalImages?: File[];
+  discountType?: DiscountType | null;
+  discountValue?: number | null;
+  discountStartDate?: string | null;
+  discountEndDate?: string | null;
 }
 interface ProductCreateHookResult {
   categories: Category[];
@@ -69,8 +74,12 @@ export const useProductCreate = (): ProductCreateHookResult => {
           !formData.nameKhmer ||
           !formData.nameEnglish ||
           !formData.categoryId ||
-          !formData.price ||
-          !formData.stock ||
+          formData.price === undefined ||
+          formData.price === null ||
+          Number.isNaN(formData.price) ||
+          formData.stock === undefined ||
+          formData.stock === null ||
+          Number.isNaN(formData.stock) ||
           !formData.imageFile
         ) {
           throw new Error("Please fill in all required fields");
@@ -87,6 +96,14 @@ export const useProductCreate = (): ProductCreateHookResult => {
         payload.append("Price", formData.price.toString());
         payload.append("Stock", formData.stock.toString());
         payload.append("Rating", (formData.rating ?? 0).toString());
+        if (formData.discountType && formData.discountValue) {
+          payload.append("DiscountType", formData.discountType);
+          payload.append("DiscountValue", formData.discountValue.toString());
+          if (formData.discountStartDate)
+            payload.append("DiscountStartDate", formData.discountStartDate);
+          if (formData.discountEndDate)
+            payload.append("DiscountEndDate", formData.discountEndDate);
+        }
         payload.append("ImageFile", formData.imageFile);
 
         if (formData.additionalImages && formData.additionalImages.length > 0) {
@@ -95,7 +112,7 @@ export const useProductCreate = (): ProductCreateHookResult => {
           });
         }
 
-        const response = await api.post("/products", payload, {
+        const response = await api.post("/Products", payload, {
           headers: { "Content-Type": "multipart/form-data" },
         });
         return response.data;
