@@ -1,29 +1,93 @@
 import { NavLink } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
 import logo from "../assets/logo.png";
+import ChangePasswordModal from "./ChangePasswordModal";
 const Dashboard = () => {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState(null);
-  const handleLogout = async () => {
-    if (isLoggingOut) return;
-    // Professional confirmation before logout
-    const confirmLogout = window.confirm("Are you sure you want to logout?");
-    if (!confirmLogout) return;
-    setLogoutError(null);
-    setIsLoggingOut(true);
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    } finally {
-      setIsLoggingOut(false);
-      navigate("/login");
-    }
+  const { user } = useAuth();
+  const isCashier = user?.role === "cashier";
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+
+  type MenuItem = {
+    to: string;
+    icon: string;
+    label: string;
+    description?: string;
   };
+
+  const menuItems: MenuItem[] = isCashier
+    ? [
+        {
+          to: "/cashier",
+          icon: "fas fa-cash-register",
+          label: "ទំព័រគិតលុយ",
+          // description: "ទំព័រគិតលុយ",
+        },
+        {
+          to: "/adminOrders",
+          icon: "fas fa-list",
+          label: "គ្រប់គ្រងការបញ្ជាទិញ",
+          // description: "View customer orders",
+        },
+        {
+          to: "/salesReports",
+          icon: "fas fa-chart-line",
+          label: "របាយការណ៍លក់",
+          // description: "Read-only sales summaries",
+        },
+      ]
+    : [
+        {
+          to: "/",
+          icon: "fas fa-home",
+          label: "ទំព័រដើម",
+        },
+        {
+          to: "/cashier",
+          icon: "fas fa-cash-register",
+          label: "ទំព័រគិតលុយ",
+        },
+        {
+          to: "/adminProducts",
+          icon: "fas fa-box",
+          label: "គ្រប់គ្រងផលិតផល",
+        },
+        {
+          to: "/adminOrders",
+          icon: "fas fa-shopping-cart",
+          label: "គ្រប់គ្រងការបញ្ជាទិញ",
+        },
+        {
+          to: "/salesReports",
+          icon: "fas fa-chart-line",
+          label: "របាយការណ៍លក់",
+        },
+        {
+          to: "/categories",
+          icon: "fa-solid fa-layer-group",
+          label: "ប្រភេទផលិតផល",
+        },
+        {
+          to: "/inventory",
+          icon: "fas fa-warehouse",
+          label: "គ្រប់គ្រងស្តុក",
+        },
+        {
+          to: "/adminUsers",
+          icon: "fas fa-users",
+          label: "អ្នកប្រើប្រាស់",
+        },
+        {
+          to: "/staffManagement",
+          icon: "fas fa-user-tie",
+          label: "គ្រប់គ្រងបុគ្គលិក",
+        },
+        {
+          to: "/adminReviews",
+          icon: "fas fa-comments",
+          label: "មតិពីអ្នកប្រើប្រាស់",
+        },
+      ];
 
   return (
     <div className="dashboard">
@@ -40,50 +104,32 @@ const Dashboard = () => {
         </div>
 
         <nav className="sidebar-menu">
-          <NavLink to="/" className="menu-item">
-            <i className="fas fa-home"></i>
-            <span>ទំព័រដើម</span>
-          </NavLink>
-          <NavLink to="/cashier" className="menu-item">
-            <i className="fas fa-cash-register"></i>
-            <span>ទំព័រគិតលុយ</span>
-          </NavLink>
-          <NavLink to="/adminProducts" className="menu-item">
-            <i className="fas fa-box"></i>
-            <span>គ្រប់គ្រងផលិតផល</span>
-          </NavLink>
-          <NavLink to="/adminOrders" className="menu-item">
-            <i className="fas fa-shopping-cart"></i>
-            <span>គ្រប់គ្រងការបញ្ជាទិញ</span>
-          </NavLink>
-          <NavLink to="/salesReports" className="menu-item">
-            <i className="fas fa-chart-line"></i>
-            <span>របាយការណ៍លក់</span>
-          </NavLink>
-          <NavLink to="/categories" className="menu-item">
-            <i className="fa-solid fa-layer-group"></i>
-            <span>ប្រភេទផលិតផល</span>
-          </NavLink>
-          <NavLink to="/inventory" className="menu-item">
-            <i className="fas fa-warehouse"></i>
-            <span>គ្រប់គ្រងស្តុក</span>
-          </NavLink>
-          <NavLink to="/adminUsers" className="menu-item">
-            <i className="fas fa-users"></i>
-            <span>អ្នកប្រើប្រាស់</span>
-          </NavLink>
-          <NavLink to="/staffManagement" className="menu-item">
-            <i className="fas fa-user-tie"></i>
-            <span>គ្រប់គ្រងបុគ្គលិក</span>
-          </NavLink>
-          <NavLink to="/adminReviews" className="menu-item">
-            <i className="fas fa-comments"></i>
-            <span>មតិពីអ្នកប្រើប្រាស់</span>
-          </NavLink>
+          {menuItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `menu-item${isActive ? " active" : ""}`
+              }
+            >
+              <i className={item.icon}></i>
+              <div className="menu-item-text">
+                <span>{item.label}</span>
+                {item.description && <small>{item.description}</small>}
+              </div>
+            </NavLink>
+          ))}
         </nav>
+        {isCashier && (
+          <div className="sidebar-footer">
+            <div className="role-chip">Cashier access</div>
+            <p>Limited access: POS, orders, and sales reports.</p>
+          </div>
+        )}
 
-        <div className="sidebar-footer">
+        {/* <div className="sidebar-footer">
           {logoutError && <div className="logout-error">{logoutError}</div>}
+         
           <button
             className="logout-btn"
             onClick={handleLogout}
@@ -96,8 +142,12 @@ const Dashboard = () => {
             )}{" "}
             ចាកចេញ
           </button>
-        </div>
+        </div> */}
       </aside>
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+      />
     </div>
   );
 };

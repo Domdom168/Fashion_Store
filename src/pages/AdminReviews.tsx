@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import LoadingSpinner from "../components/LoadingSpinner";
 import {
   deleteReview,
@@ -8,9 +8,9 @@ import {
 } from "../services/reviewService";
 import type { Review } from "../types/review";
 import { formatDate } from "../utils/date";
-
+import Header from "../components/header/Header";
 const AdminReviews = () => {
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +131,7 @@ const AdminReviews = () => {
 
   return (
     <main className="main-content">
-      <div className="top-bar">
+      {/* <div className="top-bar">
         <div className="page-title">
           <h1>Feedback from customers</h1>
           <p>Review and approve comments submitted through the website</p>
@@ -145,7 +145,12 @@ const AdminReviews = () => {
             <div style={{ fontSize: 12, color: "#6b7280" }}>{user?.email}</div>
           </div>
         </div>
-      </div>
+      </div> */}
+
+      <Header
+        title="មតិយោបល់របស់អតិថិជន"
+        subtitle="ពិនិត្យ និងអនុម័តមតិយោបល់ដែលបានដាក់ផ្សាយ"
+      />
 
       <div className="content-wrapper">
         {error ? (

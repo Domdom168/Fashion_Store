@@ -13,6 +13,7 @@ import type {
   CreateNotificationInput,
   NotificationType,
 } from "../types/notification";
+import Header from "../components/header/Header";
 
 const emptyNotification = (): Omit<CreateNotificationInput, "userId"> => ({
   titleKhmer: "",
@@ -24,6 +25,7 @@ const emptyNotification = (): Omit<CreateNotificationInput, "userId"> => ({
 
 const AdminOrders = () => {
   const { user } = useAuth();
+  const isCashier = user?.role === "cashier";
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
@@ -34,7 +36,9 @@ const AdminOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [notificationOrder, setNotificationOrder] = useState<Order | null>(null);
+  const [notificationOrder, setNotificationOrder] = useState<Order | null>(
+    null,
+  );
   const [notification, setNotification] = useState(emptyNotification);
   const [isSendingNotification, setIsSendingNotification] = useState(false);
   const [toast, setToast] = useState<{
@@ -139,13 +143,19 @@ const AdminOrders = () => {
       typeof value === "string" ? !value.trim() : false,
     );
     if (hasEmptyField) {
-      setToast({ message: "Please complete every notification field.", type: "error" });
+      setToast({
+        message: "Please complete every notification field.",
+        type: "error",
+      });
       return;
     }
 
     setIsSendingNotification(true);
     try {
-      await createNotification({ userId: notificationOrder.userId, ...notification });
+      await createNotification({
+        userId: notificationOrder.userId,
+        ...notification,
+      });
       setNotificationOrder(null);
       setNotification(emptyNotification());
       setToast({
@@ -176,23 +186,10 @@ const AdminOrders = () => {
     <>
       {/* <!-- Main Content --> */}
       <main className="main-content">
-        <div className="top-bar">
-          <div className="page-title">
-            <h1>គ្រប់គ្រងការបញ្ជាទិញ</h1>
-            <p>មើល និងគ្រប់គ្រងការបញ្ជាទិញទាំងអស់</p>
-          </div>
-          <div className="user-info">
-            <div className="user-avatar">
-              <i className="fas fa-user"></i>
-            </div>
-            <div>
-              <div style={{ fontWeight: "bold" }}>{user?.name || "Admin"}</div>
-              <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                {user?.email}
-              </div>
-            </div>
-          </div>
-        </div>
+        <Header
+          title="គ្រប់គ្រងការបញ្ជាទិញ"
+          subtitle="មើល និងគ្រប់គ្រងការបញ្ជាទិញទាំងអស់"
+        />
 
         <div className="content-wrapper">
           {/* <!-- Stats --> */}
@@ -316,12 +313,18 @@ const AdminOrders = () => {
                   ) : (
                     filteredOrders.map((order) => (
                       <tr key={order.id}>
-                        <td style={{fontSize: "15px"}}>#{order.id}</td>
-                        <td style={{fontSize: "15px"}}>{order.customerName}</td>
-                        <td style={{fontSize: "15px"}}>{order.phone}</td>
-                        <td style={{fontSize: "15px"}}>{order.address}</td>
-                        <td style={{fontSize: "15px"}}>${order.totalAmount.toFixed(2)}</td>
-                        <td style={{fontSize: "15px"}}>{order.paymentMethod}</td>
+                        <td style={{ fontSize: "15px" }}>#{order.id}</td>
+                        <td style={{ fontSize: "15px" }}>
+                          {order.customerName}
+                        </td>
+                        <td style={{ fontSize: "15px" }}>{order.phone}</td>
+                        <td style={{ fontSize: "15px" }}>{order.address}</td>
+                        <td style={{ fontSize: "15px" }}>
+                          ${order.totalAmount.toFixed(2)}
+                        </td>
+                        <td style={{ fontSize: "15px" }}>
+                          {order.paymentMethod}
+                        </td>
                         <td>
                           <span
                             className="status-badge"
@@ -329,15 +332,17 @@ const AdminOrders = () => {
                               backgroundColor: statusColors[order.status],
                             }}
                           >
-                            {[order.status === "pending"
-                              ? "កំពុងរង់ចាំ"
-                              : order.status === "processing"
-                              ? "កំពុងដំណើរការ"
-                              : order.status === "completed"
-                              ? "បានបញ្ចប់"
-                              : order.status === "cancelled"
-                              ? "បានបោះបង់"
-                              : order.status]}
+                            {[
+                              order.status === "pending"
+                                ? "កំពុងរង់ចាំ"
+                                : order.status === "processing"
+                                  ? "កំពុងដំណើរការ"
+                                  : order.status === "completed"
+                                    ? "បានបញ្ចប់"
+                                    : order.status === "cancelled"
+                                      ? "បានបោះបង់"
+                                      : order.status,
+                            ]}
                           </span>
                         </td>
                         <td>{formatDate(order.createdAt)}</td>
@@ -345,7 +350,7 @@ const AdminOrders = () => {
                           <div
                             style={{
                               display: "flex",
-                              gap: "5px",                            
+                              gap: "5px",
                             }}
                           >
                             <button
@@ -356,22 +361,24 @@ const AdminOrders = () => {
                             >
                               <i className="fas fa-eye"></i>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => openNotificationModal(order)}
-                              disabled={!order.userId}
-                              className="btn btn-action"
-                              aria-label={`Send notification to ${order.customerName}`}
-                              title={
-                                order.userId
-                                  ? "Send notification"
-                                  : "This order is not linked to a customer account"
-                              }
-                              style={{ color: "#2563eb" }}
-                            >
-                              <i className="fas fa-bell"></i>
-                            </button>
-                            {order.status === "pending" && (
+                            {!isCashier && (
+                              <button
+                                type="button"
+                                onClick={() => openNotificationModal(order)}
+                                disabled={!order.userId}
+                                className="btn btn-action"
+                                aria-label={`Send notification to ${order.customerName}`}
+                                title={
+                                  order.userId
+                                    ? "Send notification"
+                                    : "This order is not linked to a customer account"
+                                }
+                                style={{ color: "#2563eb" }}
+                              >
+                                <i className="fas fa-bell"></i>
+                              </button>
+                            )}
+                            {!isCashier && order.status === "pending" && (
                               <button
                                 onClick={() =>
                                   handleStatusChange(order.id, "completed")
@@ -383,17 +390,19 @@ const AdminOrders = () => {
                                 <i className="fas fa-check"></i>
                               </button>
                             )}
-                            <button
-                              onClick={() =>
-                                handleDelete(order.id, order.customerName)
-                              }
-                              disabled={deletingId === order.id}
-                              className="btn btn-danger"
-                              aria-label="Delete order"
-                              title="Delete order"
-                            >
-                              <i className="fas fa-trash"></i>
-                            </button>
+                            {!isCashier && (
+                              <button
+                                onClick={() =>
+                                  handleDelete(order.id, order.customerName)
+                                }
+                                disabled={deletingId === order.id}
+                                className="btn btn-danger"
+                                aria-label="Delete order"
+                                title="Delete order"
+                              >
+                                <i className="fas fa-trash"></i>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -483,7 +492,10 @@ const AdminOrders = () => {
               </div>
               <div>
                 <strong>{notificationOrder.customerName}</strong>
-                <span>Customer ID #{notificationOrder.userId} · Order #{notificationOrder.id}</span>
+                <span>
+                  Customer ID #{notificationOrder.userId} · Order #
+                  {notificationOrder.id}
+                </span>
               </div>
             </div>
 
@@ -491,7 +503,9 @@ const AdminOrders = () => {
               <span>Notification type</span>
               <select
                 value={notification.type}
-                onChange={(event) => handleNotificationChange("type", event.target.value)}
+                onChange={(event) =>
+                  handleNotificationChange("type", event.target.value)
+                }
                 disabled={isSendingNotification}
               >
                 <option value="promotion">Promotion</option>
@@ -503,27 +517,70 @@ const AdminOrders = () => {
             <div className="notification-form__grid">
               <label className="notification-form__field">
                 <span>Title (Khmer)</span>
-                <input value={notification.titleKhmer} onChange={(event) => handleNotificationChange("titleKhmer", event.target.value)} placeholder="ឧ. បញ្ចុះតម្លៃពិសេស" disabled={isSendingNotification} />
+                <input
+                  value={notification.titleKhmer}
+                  onChange={(event) =>
+                    handleNotificationChange("titleKhmer", event.target.value)
+                  }
+                  placeholder="ឧ. បញ្ចុះតម្លៃពិសេស"
+                  disabled={isSendingNotification}
+                />
               </label>
               <label className="notification-form__field">
                 <span>Title (English)</span>
-                <input value={notification.titleEnglish} onChange={(event) => handleNotificationChange("titleEnglish", event.target.value)} placeholder="e.g. Special Discount" disabled={isSendingNotification} />
+                <input
+                  value={notification.titleEnglish}
+                  onChange={(event) =>
+                    handleNotificationChange("titleEnglish", event.target.value)
+                  }
+                  placeholder="e.g. Special Discount"
+                  disabled={isSendingNotification}
+                />
               </label>
             </div>
 
             <label className="notification-form__field">
               <span>Message (Khmer)</span>
-              <textarea value={notification.messageKhmer} onChange={(event) => handleNotificationChange("messageKhmer", event.target.value)} placeholder="សរសេរសារសម្រាប់អតិថិជន..." rows={3} disabled={isSendingNotification} />
+              <textarea
+                value={notification.messageKhmer}
+                onChange={(event) =>
+                  handleNotificationChange("messageKhmer", event.target.value)
+                }
+                placeholder="សរសេរសារសម្រាប់អតិថិជន..."
+                rows={3}
+                disabled={isSendingNotification}
+              />
             </label>
             <label className="notification-form__field">
               <span>Message (English)</span>
-              <textarea value={notification.messageEnglish} onChange={(event) => handleNotificationChange("messageEnglish", event.target.value)} placeholder="Write a clear message for the customer..." rows={3} disabled={isSendingNotification} />
+              <textarea
+                value={notification.messageEnglish}
+                onChange={(event) =>
+                  handleNotificationChange("messageEnglish", event.target.value)
+                }
+                placeholder="Write a clear message for the customer..."
+                rows={3}
+                disabled={isSendingNotification}
+              />
             </label>
 
             <div className="notification-form__actions">
-              <button type="button" className="btn btn-secondary" onClick={closeNotificationModal} disabled={isSendingNotification}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={isSendingNotification}>
-                <i className={`fas ${isSendingNotification ? "fa-spinner fa-spin" : "fa-paper-plane"}`} />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={closeNotificationModal}
+                disabled={isSendingNotification}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={isSendingNotification}
+              >
+                <i
+                  className={`fas ${isSendingNotification ? "fa-spinner fa-spin" : "fa-paper-plane"}`}
+                />
                 {isSendingNotification ? " Sending..." : " Send notification"}
               </button>
             </div>

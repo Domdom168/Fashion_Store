@@ -32,6 +32,12 @@ export interface ProductVariant {
   updatedAt?: string;
 }
 
+/** Returns every variant once so callers can derive product inventory locally. */
+export const fetchAllProductVariants = async (): Promise<ProductVariant[]> => {
+  const response = await api.get<ProductVariant[]>("/ProductVariants");
+  return Array.isArray(response.data) ? response.data : [];
+};
+
 export const fetchVariantsForProduct = async (
   productId: number,
 ): Promise<ProductVariant[]> => {
@@ -40,9 +46,8 @@ export const fetchVariantsForProduct = async (
       `[fetchVariantsForProduct] Fetching all variants and filtering for productId: ${productId}`,
     );
 
-    // Fetch ALL ProductVariants from backend
-    const response = await api.get<ProductVariant[]>("/ProductVariants");
-    const allVariants = Array.isArray(response.data) ? response.data : [];
+    // Fetch all variants once, then retain only this product's inventory.
+    const allVariants = await fetchAllProductVariants();
 
     console.log(
       `[fetchVariantsForProduct] Backend returned ${allVariants.length} total variants`,
@@ -150,6 +155,10 @@ export const upsertProductVariant = async (
   existingId?: number,
 ): Promise<ProductVariant> => {
   if (existingId) {
+    console.debug(
+      `[upsertProductVariant] Attempting PUT /ProductVariants/${existingId} for productId=${productId} payload=`,
+      payload,
+    );
     try {
       const response = await api.put<ProductVariant>(
         `/ProductVariants/${existingId}`,
@@ -159,14 +168,73 @@ export const upsertProductVariant = async (
           productId,
         } as Partial<ProductVariant>,
       );
+      console.debug(
+        `[upsertProductVariant] PUT succeeded for id=${existingId}`,
+        response.data,
+      );
       return response.data;
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response
         ?.status;
+      console.warn(
+        `[upsertProductVariant] PUT /ProductVariants/${existingId} returned status=${status}`,
+        (error as any)?.response ?? error,
+      );
       if (status !== 404) {
         throw error;
       }
-      // If the variant was not found, fall through to create a new one
+
+      // Try to recover: the variant id may have changed. Attempt to find a
+      // matching variant by size/color on the server for this product and retry.
+      try {
+        const variants = await fetchVariantsForProduct(productId);
+        const normalizedSize = (payload.size ?? "")
+          .toString()
+          .trim()
+          .toLowerCase();
+        const normalizedColor = (payload.colorName ?? "")
+          .toString()
+          .trim()
+          .toLowerCase();
+        console.debug(
+          `[upsertProductVariant] recovery: fetched ${variants.length} variants for productId=${productId}`,
+          variants.map((v) => ({
+            id: v.id,
+            size: v.size,
+            colorName: v.colorName,
+          })),
+        );
+        console.debug(
+          `[upsertProductVariant] recovery: looking for size='${normalizedSize}' color='${normalizedColor}'`,
+        );
+        const candidate = variants.find(
+          (v) =>
+            (v.size ?? "").trim().toLowerCase() === normalizedSize &&
+            (v.colorName ?? "").trim().toLowerCase() === normalizedColor,
+        );
+        if (candidate) {
+          console.debug(
+            `[upsertProductVariant] Found matching variant id=${candidate.id} by size/color; retrying PUT`,
+            candidate,
+          );
+          const retryResp = await api.put<ProductVariant>(
+            `/ProductVariants/${candidate.id}`,
+            {
+              ...payload,
+              id: candidate.id,
+              productId,
+            } as Partial<ProductVariant>,
+          );
+          return retryResp.data;
+        }
+      } catch (innerErr) {
+        console.warn(
+          "[upsertProductVariant] recovery attempt failed",
+          innerErr,
+        );
+      }
+
+      // If recovery didn't work, fall through to create a new one
     }
   }
 

@@ -11,8 +11,11 @@ const ProtectedLayout = () => {
 
   // Cashier restrictions
   if (user?.role === "cashier") {
+    const cashierAllowedPaths = ["/cashier", "/adminOrders", "/salesReports"];
     if (location.pathname === "/") return <Navigate to="/cashier" replace />;
-    if (location.pathname !== "/cashier") return <Navigate to="/cashier" replace />;
+    if (!cashierAllowedPaths.includes(location.pathname)) {
+      return <Navigate to="/cashier" replace />;
+    }
   }
 
   // Admin (and any other allowed role) can go anywhere

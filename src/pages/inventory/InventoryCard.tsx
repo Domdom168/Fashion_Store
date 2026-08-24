@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import api from "../../services/api";
 import { fetchProducts } from "../../services/ProductService";
 import { type Product } from "../../types/Products";
+import { getPrimaryProductImage, getProductImageUrl } from "../../utils/productImages";
 import UpdateStockForm from "../../components/inventoryUpdate/UpdateStockForm";
 import {
   type ProductVariant,
@@ -314,7 +315,7 @@ function InventoryCard({ filter }: InventoryCardProps) {
             >
               <div className="inventory-card__media">
                 <img
-                  src={`https://localhost:7000${p.imageUrl}`}
+                  src={getProductImageUrl(getPrimaryProductImage(p))}
                   alt=""
                   className="inventory-image"
                 />

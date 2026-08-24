@@ -1,25 +1,32 @@
 import { useEffect, useState } from "react";
 import { type Product } from "../types/Products";
-import { fetchProducts } from "../services/ProductService";
+import { fetchProductById, fetchProducts } from "../services/ProductService";
+import { fetchAllProductVariants } from "../services/productVariantService";
 import CreateProduct from "../components/ProductFormModal";
 import ProductVariantManager from "../components/ProductVariantManager";
 import { useProductDelete } from "../hooks/useProductDelete";
-import { useAuth } from "../context/AuthContext";
+import {
+  getPrimaryProductImage,
+  getProductImageUrl,
+} from "../utils/productImages";
+// import { useAuth } from "../context/AuthContext";
 import {
   getDiscountedPrice,
   getDiscountLabel,
   isDiscountActive,
 } from "../utils/productDiscount";
+import Header from "../components/header/Header";
 const AdminProducts = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [openCreateProduct, setOpenCreateProduct] = useState<boolean>(false);
+  const [editingLoading, setEditingLoading] = useState(false);
   const [variantProduct, setVariantProduct] = useState<Product | null>(null);
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const {
     deleteProduct,
     isLoading: deleting,
@@ -28,8 +35,26 @@ const AdminProducts = () => {
   const loadProducts = async () => {
     try {
       setLoading(true);
-      const data = await fetchProducts();
-      setProducts(data);
+      const [data, variants] = await Promise.all([
+        fetchProducts(),
+        fetchAllProductVariants(),
+      ]);
+      const stockByProductId = variants.reduce((totals, variant) => {
+        totals.set(
+          variant.productId,
+          (totals.get(variant.productId) ?? 0) + (variant.stock ?? 0),
+        );
+        return totals;
+      }, new Map<number, number>());
+
+      // ProductVariants is the inventory source of truth. The product table
+      // displays the same derived total as the inventory manager.
+      setProducts(
+        data.map((product) => ({
+          ...product,
+          stock: stockByProductId.get(product.id) ?? 0,
+        })),
+      );
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : "An error occurred";
@@ -71,9 +96,18 @@ const AdminProducts = () => {
     }
   }, [searchTerm, products]);
 
-  const handleEdit = (product: Product) => {
-    setEditingProduct(product);
-    setOpenCreateProduct(true);
+  const handleEdit = async (id: number) => {
+    try {
+      setEditingLoading(true);
+      const product = await fetchProductById(id);
+      setEditingProduct(product);
+      setOpenCreateProduct(true);
+    } catch (err) {
+      console.error("Failed to load product for editing:", err);
+      alert("Unable to load the latest product details. Please try again.");
+    } finally {
+      setEditingLoading(false);
+    }
   };
   const handleAddNew = () => {
     setEditingProduct(null);
@@ -89,37 +123,25 @@ const AdminProducts = () => {
     loadProducts(); // refresh list
   };
 
-  const handleOpenVariants = (product: Product) => {
+  const handleManageVariantsFromForm = (product: Product) => {
+    setOpenCreateProduct(false);
+    setEditingProduct(null);
     setVariantProduct(product);
   };
 
   const handleCloseVariants = () => {
     setVariantProduct(null);
   };
-
+    const handleOpenVariants = (product: Product) => {
+    setVariantProduct(product);
+  };
   if (loading) return <div>Loading product...</div>;
   if (error) return <div>Error: {error}</div>;
   return (
     <>
       {/* <!-- Main Content --> */}
       <main className="main-content">
-        <div className="top-bar">
-          <div className="page-title">
-            <h1>គ្រប់គ្រងផលិតផល</h1>
-            <p>បន្ថែម កែប្រែ និងលុបផលិតផល</p>
-          </div>
-          <div className="user-info">
-            <div className="user-avatar">
-              <i className="fas fa-user"></i>
-            </div>
-            <div>
-              <div style={{ fontWeight: 600 }}>{user?.name || "Admin"}</div>
-              <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                {user?.email}
-              </div>
-            </div>
-          </div>
-        </div>
+        <Header title="គ្រប់គ្រងផលិតផល" subtitle="បន្ថែម កែប្រែ និងលុបផលិតផល" />
 
         <div className="content-wrapper">
           {/* <!-- Action Bar --> */}
@@ -188,6 +210,7 @@ const AdminProducts = () => {
                       ({
                         id,
                         imageUrl,
+                        images,
                         price,
                         stock,
                         rating,
@@ -208,7 +231,9 @@ const AdminProducts = () => {
                           <td>#{id}</td>
                           <td>
                             <img
-                              src={`https://localhost:7000${imageUrl}`}
+                              src={getProductImageUrl(
+                                getPrimaryProductImage({ imageUrl, images }),
+                              )}
                               alt={nameKhmer || nameEnglish}
                               style={{
                                 width: "70px",
@@ -230,6 +255,7 @@ const AdminProducts = () => {
                               const product = {
                                 id,
                                 imageUrl,
+                                images,
                                 price,
                                 stock,
                                 rating,
@@ -250,9 +276,28 @@ const AdminProducts = () => {
                               const active = isDiscountActive(product);
                               return active ? (
                                 <div>
-                                  <div style={{ color: "#dc2626" }}>${salePrice.toFixed(2)}</div>
-                                  <div style={{ fontSize: "12px", color: "#94a3b8", textDecoration: "line-through", fontWeight: 400 }}>${price.toFixed(2)}</div>
-                                  <div style={{ fontSize: "11px", color: "#15803d", marginTop: "2px" }}>{getDiscountLabel(product)}</div>
+                                  <div style={{ color: "#dc2626" }}>
+                                    ${salePrice.toFixed(2)}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: "12px",
+                                      color: "#94a3b8",
+                                      textDecoration: "line-through",
+                                      fontWeight: 400,
+                                    }}
+                                  >
+                                    ${price.toFixed(2)}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: "11px",
+                                      color: "#15803d",
+                                      marginTop: "2px",
+                                    }}
+                                  >
+                                    {getDiscountLabel(product)}
+                                  </div>
                                 </div>
                               ) : (
                                 `$${price.toFixed(2)}`
@@ -282,31 +327,16 @@ const AdminProducts = () => {
                             <div style={{ display: "flex", gap: "5px" }}>
                               <button
                                 className="btn btn-action"
-                                onClick={() => {
-                                  // setOpenCreateProduct(!openCreateProduct);
-                                  handleEdit({
-                                    id,
-                                    imageUrl,
-                                    price,
-                                    stock,
-                                    rating,
-                                    categoryEnglish,
-                                    categoryKhmer,
-                                    nameEnglish,
-                                    nameKhmer,
-                                    descriptionEnglish,
-                                    descriptionKhmer,
-                                    categoryId, // This
-                                    discountedPrice,
-                                    discountType,
-                                    discountValue,
-                                    discountStartDate,
-                                    discountEndDate,
-                                  });
-                                }}
+                                onClick={() => void handleEdit(id)}
+                                disabled={editingLoading}
+                                title="Edit product"
                               >
                                 <i
-                                  className="fas fa-edit"
+                                  className={
+                                    editingLoading
+                                      ? "fas fa-spinner fa-spin"
+                                      : "fas fa-edit"
+                                  }
                                   style={{ fontSize: "23px" }}
                                 ></i>
                               </button>
@@ -316,6 +346,7 @@ const AdminProducts = () => {
                                   handleOpenVariants({
                                     id,
                                     imageUrl,
+                                    images,
                                     price,
                                     stock,
                                     rating,
@@ -373,6 +404,7 @@ const AdminProducts = () => {
         <CreateProduct
           key={editingProduct ? `edit-${editingProduct.id}` : "create"}
           onSuccess={handleModalSuccess}
+          onManageVariants={handleManageVariantsFromForm}
           productToEdit={editingProduct}
           onClose={handleModalClose}
         />

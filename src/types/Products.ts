@@ -1,6 +1,14 @@
+export interface ProductImage {
+    id: number;
+    imageUrl: string;
+    displayOrder: number;
+}
+
 export interface Product {
     id: number;
     imageUrl: string;
+    /** Ordered product gallery returned by the API. imageUrl remains for older API responses. */
+    images?: ProductImage[];
     nameKhmer:string;
     nameEnglish: string;
     categoryEnglish: string;

@@ -3,25 +3,29 @@ import type { Product } from "../types/Products";
 import type { CartItem } from "../types/cart";
 import { fetchProducts } from "../services/ProductService";
 import {
+  getPrimaryProductImage,
+  getProductImageUrl,
+} from "../utils/productImages";
+import {
   fetchVariantsForProduct,
   type ProductVariant,
 } from "../services/productVariantService";
 import CashierCheckOut from "../components/cashier/CashierCheckOut";
 import Modal from "../components/Modal";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { fetchSales, type Sale } from "../services/saleService";
 import {
   getDiscountedPrice,
   getDiscountLabel,
   isDiscountActive,
 } from "../utils/productDiscount";
-
+import Header from "../components/header/Header";
 const CashierPos = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState<CartItem[]>([]);
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const [showCheckout, setShowCheckout] = useState(false);
   const [variantModalProduct, setVariantModalProduct] =
     useState<Product | null>(null);
@@ -169,7 +173,7 @@ const CashierPos = () => {
           product,
           productId: product.id,
           productName: product.nameKhmer,
-          productImage: product.imageUrl,
+          productImage: getPrimaryProductImage(product),
           price: salePrice,
           quantity,
           selectedSize,
@@ -249,251 +253,246 @@ const CashierPos = () => {
 
   return (
     <>
-      <div className="dashboard">
-        <main className="main-content">
-          <div className="top-bar">
-            <div className="page-title">
-              <h1>ទំព័រគិតលុយ - POS</h1>
-              <p>ប្រព័ន្ធគិតលុយរហ័ស</p>
-            </div>
-            <div className="user-info">
-              <div className="user-avatar">
-                <i className="fas fa-user"></i>
+      <main className="main-content">
+        <Header title="ទំព័រគិតលុយ - POS" subtitle="ប្រព័ន្ធគិតលុយរហ័ស" />
+
+        <div className="content-wrapper">
+          <div className="today-sales">
+            <div className="sales-stat">
+              <h3>ការលក់ថ្ងៃនេះ</h3>
+              <div className="value" id="todayOrders">
+                {todayOrdersCount}
               </div>
-              <div>
-                <div style={{ fontWeight: "600" }} id="cashierName">
-                  {user?.name || "Cashier"}
-                </div>
-                <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                  {user?.email}
-                </div>
+              <div style={{ fontSize: "12px", opacity: "0.9" }}>
+                ការបញ្ជាទិញ
+              </div>
+            </div>
+            <div className="sales-stat">
+              <h3>ប្រាក់ចំណូលថ្ងៃនេះ</h3>
+              <div className="value" id="todayRevenue">
+                ${todayRevenue.toFixed(2)}
+              </div>
+              <div style={{ fontSize: "12px", opacity: "0.9" }}>
+                ប្រាក់ចំណូល
               </div>
             </div>
           </div>
 
-          <div className="content-wrapper">
-            <div className="today-sales">
-              <div className="sales-stat">
-                <h3>ការលក់ថ្ងៃនេះ</h3>
-                <div className="value" id="todayOrders">
-                  {todayOrdersCount}
-                </div>
-                <div style={{ fontSize: "12px", opacity: "0.9" }}>
-                  ការបញ្ជាទិញ
-                </div>
-              </div>
-              <div className="sales-stat">
-                <h3>ប្រាក់ចំណូលថ្ងៃនេះ</h3>
-                <div className="value" id="todayRevenue">
-                  ${todayRevenue.toFixed(2)}
-                </div>
-                <div style={{ fontSize: "12px", opacity: "0.9" }}>
-                  ប្រាក់ចំណូល
+          <div className="pos-container">
+            <div className="products-panel">
+              <div className="search-products">
+                <div className="search-box">
+                  <i className="fas fa-search"></i>
+                  <input
+                    type="text"
+                    id="searchProducts"
+                    placeholder="ស្វែងរកផលិតផល..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
                 </div>
               </div>
-            </div>
 
-            <div className="pos-container">
-              <div className="products-panel">
-                <div className="search-products">
-                  <div className="search-box">
-                    <i className="fas fa-search"></i>
-                    <input
-                      type="text"
-                      id="searchProducts"
-                      placeholder="ស្វែងរកផលិតផល..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+              <div className="products-grid">
+                {loading ? (
+                  <div
+                    className="products-grid"
+                    style={{ marginLeft: "29rem", marginTop: "10rem" }}
+                  >
+                    <div className="loading-spinner">
+                      <div className="spinner"></div>
+                    </div>
                   </div>
-                </div>
-
-                <div className="products-grid">
-                  {loading ? (
+                ) : filteredProducts.length > 0 ? (
+                  filteredProducts.map((p) => (
                     <div
-                      className="products-grid"
-                      style={{ marginLeft: "29rem", marginTop: "10rem" }}
+                      key={p.id}
+                      className="product-card-pos"
+                      onClick={() => void openVariantSelector(p)}
+                      style={{
+                        opacity: p.stock === 0 ? 0.45 : 1,
+                        cursor: p.stock === 0 ? "not-allowed" : "pointer",
+                      }}
                     >
-                      <div className="loading-spinner">
-                        <div className="spinner"></div>
-                      </div>
-                    </div>
-                  ) : filteredProducts.length > 0 ? (
-                    filteredProducts.map((p) => (
-                      <div
-                        key={p.id}
-                        className="product-card-pos"
-                        onClick={() => void openVariantSelector(p)}
-                        style={{
-                          opacity: p.stock === 0 ? 0.45 : 1,
-                          cursor: p.stock === 0 ? "not-allowed" : "pointer",
-                        }}
-                      >
-                        <img
-                          src={`https://localhost:7000${p.imageUrl}`}
-                          alt={p.nameKhmer}
-                        />
-                        <h4>{p.nameKhmer}</h4>
-                        {isDiscountActive(p) ? (
-                          <div className="price" style={{ color: "#dc2626" }}>
-                            ${getDiscountedPrice(p).toFixed(2)}
-                            <span style={{ marginLeft: "6px", fontSize: "11px", color: "#94a3b8", textDecoration: "line-through" }}>
-                              ${p.price.toFixed(2)}
-                            </span>
-                            <div style={{ fontSize: "10px", color: "#15803d", marginTop: "3px" }}>{getDiscountLabel(p)}</div>
-                          </div>
-                        ) : (
-                          <div className="price">${p.price.toFixed(2)}</div>
-                        )}
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            marginTop: "5px",
-                            opacity: 0.9,
-                          }}
-                        >
-                          {p.stock > 0 ? `Stock: ${p.stock}` : "Out of stock"}
-                        </div>
-                        <div
-                          style={{
-                            marginTop: "6px",
-                            fontSize: "11px",
-                            color: "#2563eb",
-                            fontWeight: 700,
-                          }}
-                        >
-                          Choose size & color
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="no-products">
-                      <p>No products found</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="cart-panel">
-                <h2>
-                  <i className="fas fa-shopping-basket"></i> កំណើនទិញ
-                </h2>
-
-                <div className="cart-items" id="cartItems">
-                  {cart.length === 0 ? (
-                    <div className="empty-cart">
-                      <i className="fas fa-shopping-basket"></i>
-                      <p>មិនមានផលិតផលក្នុងកំណើនទិញ</p>
-                    </div>
-                  ) : (
-                    cart.map((item) => (
-                      <div key={item.cartItemId} className="cart-item">
-                        <div className="cart-item-info">
-                          <div style={{ fontWeight: "600" }}>
-                            {item.product?.nameKhmer ?? item.productName}
-                          </div>
-                          <div style={{ fontSize: "14px", color: "#6b7280" }}>
-                            ${item.price.toFixed(2)}
-                          </div>
-                          {(item.selectedSize || item.selectedColorName) && (
-                            <div
-                              style={{
-                                display: "flex",
-                                flexWrap: "wrap",
-                                gap: "6px",
-                                marginTop: "6px",
-                              }}
-                            >
-                              {item.selectedSize && (
-                                <span
-                                  style={{
-                                    fontSize: "11px",
-                                    color: "#2563eb",
-                                    background: "#eff6ff",
-                                    padding: "3px 7px",
-                                    borderRadius: "999px",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  Size: {item.selectedSize}
-                                </span>
-                              )}
-                              {item.selectedColorName && (
-                                <span
-                                  style={{
-                                    fontSize: "11px",
-                                    color: "#7c3aed",
-                                    background: "#f5f3ff",
-                                    padding: "3px 7px",
-                                    borderRadius: "999px",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  Color: {item.selectedColorName}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className="cart-item-qty">
-                          <button
-                            className="qty-btn"
-                            onClick={() => decreaseQuantity(item.cartItemId)}
-                          >
-                            -
-                          </button>
+                      <img
+                        src={getProductImageUrl(getPrimaryProductImage(p))}
+                        alt={p.nameKhmer}
+                      />
+                      <h4>{p.nameKhmer}</h4>
+                      {isDiscountActive(p) ? (
+                        <div className="price" style={{ color: "#dc2626" }}>
+                          ${getDiscountedPrice(p).toFixed(2)}
                           <span
                             style={{
-                              fontWeight: "600",
-                              minWidth: "30px",
-                              textAlign: "center",
+                              marginLeft: "6px",
+                              fontSize: "11px",
+                              color: "#94a3b8",
+                              textDecoration: "line-through",
                             }}
                           >
-                            {item.quantity}
+                            ${p.price.toFixed(2)}
                           </span>
-                          <button
-                            className="qty-btn"
-                            onClick={() => increaseQuantity(item.cartItemId)}
+                          <div
+                            style={{
+                              fontSize: "10px",
+                              color: "#15803d",
+                              marginTop: "3px",
+                            }}
                           >
-                            +
-                          </button>
-                          <button
-                            className="qty-btn"
-                            style={{ background: "#ef4444" }}
-                            onClick={() => removeFromCart(item.cartItemId)}
-                          >
-                            <i className="fas fa-trash"></i>
-                          </button>
+                            {getDiscountLabel(p)}
+                          </div>
                         </div>
+                      ) : (
+                        <div className="price">${p.price.toFixed(2)}</div>
+                      )}
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          marginTop: "5px",
+                          opacity: 0.9,
+                        }}
+                      >
+                        {p.stock > 0 ? `Stock: ${p.stock}` : "Out of stock"}
                       </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="cart-summary">
-                  <div className="summary-row">
-                    <span>ចំនួនផលិតផល:</span>
-                    <span id="totalItems">{totalItems}</span>
+                      <div
+                        style={{
+                          marginTop: "6px",
+                          fontSize: "11px",
+                          color: "#010610",
+                          fontWeight: 700,
+                        }}
+                      >
+                        Choose size & color
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="no-products">
+                    <p>No products found</p>
                   </div>
-                  <div className="summary-row total">
-                    <span>សរុប:</span>
-                    <span id="totalAmount">${totalAmount.toFixed(2)}</span>
-                  </div>
-                </div>
-
-                <button
-                  className="checkout-btn"
-                  id="checkoutBtn"
-                  disabled={cart.length === 0}
-                  onClick={() => setShowCheckout(true)}
-                >
-                  <i className="fas fa-check-circle"></i> បញ្ចប់ការទិញ
-                </button>
+                )}
               </div>
             </div>
+
+            <div className="cart-panel">
+              <h2>
+                <i className="fas fa-shopping-basket"></i> កំណើនទិញ
+              </h2>
+
+              <div className="cart-items" id="cartItems">
+                {cart.length === 0 ? (
+                  <div className="empty-cart">
+                    <i className="fas fa-shopping-basket"></i>
+                    <p>មិនមានផលិតផលក្នុងកំណើនទិញ</p>
+                  </div>
+                ) : (
+                  cart.map((item) => (
+                    <div key={item.cartItemId} className="cart-item">
+                      <div className="cart-item-info">
+                        <div style={{ fontWeight: "600" }}>
+                          {item.product?.nameKhmer ?? item.productName}
+                        </div>
+                        <div style={{ fontSize: "14px", color: "#6b7280" }}>
+                          ${item.price.toFixed(2)}
+                        </div>
+                        {(item.selectedSize || item.selectedColorName) && (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              gap: "6px",
+                              marginTop: "6px",
+                            }}
+                          >
+                            {item.selectedSize && (
+                              <span
+                                style={{
+                                  fontSize: "11px",
+                                  color: "#2563eb",
+                                  background: "#eff6ff",
+                                  padding: "3px 7px",
+                                  borderRadius: "999px",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Size: {item.selectedSize}
+                              </span>
+                            )}
+                            {item.selectedColorName && (
+                              <span
+                                style={{
+                                  fontSize: "11px",
+                                  color: "#7c3aed",
+                                  background: "#f5f3ff",
+                                  padding: "3px 7px",
+                                  borderRadius: "999px",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Color: {item.selectedColorName}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="cart-item-qty">
+                        <button
+                          className="qty-btn"
+                          onClick={() => decreaseQuantity(item.cartItemId)}
+                        >
+                          -
+                        </button>
+                        <span
+                          style={{
+                            fontWeight: "600",
+                            minWidth: "30px",
+                            textAlign: "center",
+                          }}
+                        >
+                          {item.quantity}
+                        </span>
+                        <button
+                          className="qty-btn"
+                          onClick={() => increaseQuantity(item.cartItemId)}
+                        >
+                          +
+                        </button>
+                        <button
+                          className="qty-btn"
+                          style={{ background: "#ef4444" }}
+                          onClick={() => removeFromCart(item.cartItemId)}
+                        >
+                          <i className="fas fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="cart-summary">
+                <div className="summary-row">
+                  <span>ចំនួនផលិតផល:</span>
+                  <span id="totalItems">{totalItems}</span>
+                </div>
+                <div className="summary-row total">
+                  <span>សរុប:</span>
+                  <span id="totalAmount">${totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+
+              <button
+                className="checkout-btn"
+                id="checkoutBtn"
+                disabled={cart.length === 0}
+                onClick={() => setShowCheckout(true)}
+              >
+                <i className="fas fa-check-circle"></i> បញ្ចប់ការទិញ
+              </button>
+            </div>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
 
       <Modal
         isOpen={Boolean(variantModalProduct)}
@@ -520,7 +519,7 @@ const CashierPos = () => {
               <div
                 style={{ fontSize: "13px", color: "#64748b", marginTop: "4px" }}
               >
-               សូមជ្រើសរើសទំហំ និងពណ៌
+                សូមជ្រើសរើសទំហំ និងពណ៌
               </div>
             </div>
 
@@ -622,9 +621,7 @@ const CashierPos = () => {
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, color: "#111827" }}>
-                  ចំនួន
-                </div>
+                <div style={{ fontWeight: 700, color: "#111827" }}>ចំនួន</div>
                 <div style={{ fontSize: "12px", color: "#64748b" }}>
                   Max: {maxVariantQuantity}
                 </div>
@@ -748,7 +745,9 @@ const CashierPos = () => {
             product: item.product,
             productId: item.product?.id ?? item.productId,
             productName: item.product?.nameKhmer ?? item.productName,
-            productImage: item.product?.imageUrl ?? item.productImage,
+            productImage: item.product
+              ? getPrimaryProductImage(item.product)
+              : item.productImage,
             price: item.price,
             quantity: item.quantity,
             subtotal: item.price * item.quantity,

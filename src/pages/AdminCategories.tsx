@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import CategoryFromModal from "../components/category/CategoryFromModal";
+import Header from "../components/header/Header";
 import type { Category } from "../types/category";
 import { useCategories } from "../hooks/useCategories";
 import { deleteCategory } from "../services/categoryService";
 import { fetchProducts } from "../services/ProductService";
 import type { Product } from "../types/Products";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 const AdminCategories: React.FC = () => {
   const { categories, loading, error, reload } = useCategories();
   const [showModal, setShowModal] = useState(false);
@@ -14,7 +15,7 @@ const AdminCategories: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [filteredCategories, setFilteredCategories] = useState<Category[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const {user}=useAuth();
+  // const { user } = useAuth();
   const handleAdd = () => {
     setEditingCategory(null);
     setShowModal(true);
@@ -109,23 +110,10 @@ const AdminCategories: React.FC = () => {
     <>
       {/* <!-- Main Content --> */}
       <main className="main-content">
-        <div className="top-bar">
-          <div className="page-title">
-            <h1>គ្រប់គ្រងប្រភេទផលិតផល</h1>
-            <p>បន្ថែម កែប្រែ និងលុបប្រភេទផលិតផល</p>
-          </div>
-          <div className="user-info">
-            <div className="user-avatar">
-              <i className="fas fa-user"></i>
-            </div>
-            <div>
-              <div style={{ fontWeight: "600" }}>{user?.name || "Admin"}</div>
-              <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                {user?.email}
-              </div>
-            </div>
-          </div>
-        </div>
+        <Header
+          title="គ្រប់គ្រងប្រភេទផលិតផល"
+          subtitle="បន្ថែម កែប្រែ និងលុបប្រភេទផលិតផល"
+        />
 
         <div className="content-wrapper">
           {/* <!-- Stats --> */}

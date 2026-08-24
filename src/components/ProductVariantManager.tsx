@@ -24,6 +24,7 @@ import {
   type ProductSize,
   type ProductVariant,
 } from "../services/productVariantService";
+
 const sizePresets = ["XXXL", "S", "M", "L", "XL", "XXL"];
 const colorPresets = [
   { name: "Black", hex: "#111827" },
@@ -39,7 +40,7 @@ interface ProductVariantManagerProps {
   onClose: () => void;
   productId: number;
   productName: string;
-  stock: number; // Initial stock from product, but actual stock will be calculated from variants
+  stock: number;
 }
 
 const ProductVariantManager = ({
@@ -56,7 +57,6 @@ const ProductVariantManager = ({
   const [colorNameInput, setColorNameInput] = useState("");
   const [colorHexInput, setColorHexInput] = useState("#4f46e5");
   const [colorStockInput, setColorStockInput] = useState("0");
-  const [addMode, setAddMode] = useState<"size" | "color" | "both">("size");
   const [quickAddPanelKey, setQuickAddPanelKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,8 +67,6 @@ const ProductVariantManager = ({
   const [editingColorId, setEditingColorId] = useState<number | null>(null);
   const [editingColorName, setEditingColorName] = useState("");
   const [editingColorHex, setEditingColorHex] = useState("#4f46e5");
-
-  // Stock allocation states
   const [editingSizeStockId, setEditingSizeStockId] = useState<number | null>(
     null,
   );
@@ -76,6 +74,7 @@ const ProductVariantManager = ({
     null,
   );
   const [editingStockValue, setEditingStockValue] = useState("");
+
   const sizeEditInputRef = useRef<HTMLInputElement | null>(null);
   const colorEditInputRef = useRef<HTMLInputElement | null>(null);
   const sizeStockEditInputRef = useRef<HTMLInputElement | null>(null);
@@ -83,13 +82,11 @@ const ProductVariantManager = ({
   const sizeInputRef = useRef<HTMLInputElement | null>(null);
   const colorInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Calculate actual product stock based on variant stock sum
-  // Product stock = sum of all variant stocks (not the other way around)
+  // Calculate total stock from all variants
   const totalVariantStock = useMemo(() => {
     return allVariants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0);
   }, [allVariants]);
 
-  // Product stock is NOW BASED ON variant stock (confirmed stock)
   const confirmedProductStock = totalVariantStock;
 
   const resetEditingStates = useCallback(() => {
@@ -116,42 +113,15 @@ const ProductVariantManager = ({
         fetchProductColors(productId),
       ]);
 
-      // Filter to ensure only current product data is used
-      // This is a safety measure in case the API returns mixed data
       const filteredSizes = nextSizes.filter((s) => s.productId === productId);
       const filteredColors = nextColors.filter(
         (c) => c.productId === productId,
       );
 
-      // Log for debugging
-      if (
-        filteredSizes.length !== nextSizes.length ||
-        filteredColors.length !== nextColors.length
-      ) {
-        console.warn(
-          `Filtered out mismatched variants. Sizes: ${nextSizes.length} -> ${filteredSizes.length}, Colors: ${nextColors.length} -> ${filteredColors.length}`,
-        );
-      }
-
-      // If API returned data but got filtered to 0, it means parameter might be wrong
-      if (
-        (nextSizes.length > 0 || nextColors.length > 0) &&
-        filteredSizes.length === 0 &&
-        filteredColors.length === 0
-      ) {
-        console.error(
-          `⚠️ CRITICAL: API returned variants with wrong productId. Requested: ${productId}, but data had different IDs. This indicates an API parameter issue.`,
-        );
-        setError(
-          `API Parameter Error: Unable to load variants for product ${productId}. Check API endpoint parameters.`,
-        );
-      }
-
       setAllVariants(nextVariants);
       setSizes(filteredSizes);
       setColors(filteredColors);
     } catch (err) {
-      // Better inspect axios error shape for status
       const e = err as unknown as {
         response?: { status?: number; data?: { message?: string } };
         message?: string;
@@ -220,15 +190,11 @@ const ProductVariantManager = ({
     if (!isOpen) return;
 
     const focusTimer = window.setTimeout(() => {
-      if (addMode === "size") {
-        sizeInputRef.current?.focus();
-      } else {
-        colorInputRef.current?.focus();
-      }
+      sizeInputRef.current?.focus();
     }, 80);
 
     return () => window.clearTimeout(focusTimer);
-  }, [isOpen, addMode]);
+  }, [isOpen]);
 
   const existingSizeValues = useMemo(
     () => new Set(sizes.map((item) => item.size.toLowerCase())),
@@ -251,37 +217,9 @@ const ProductVariantManager = ({
     return "";
   };
 
-  const switchQuickAddMode = (mode: "size" | "color" | "both") => {
-    setAddMode(mode);
-    setQuickAddPanelKey((value) => value + 1);
-    setSizeInput("");
-    setSizeStockInput("0");
-    setColorNameInput("");
-    setColorHexInput("#4f46e5");
-    setColorStockInput("0");
-    setError(null);
-    setFeedback(null);
-
-    window.setTimeout(() => {
-      if (mode === "size") {
-        sizeInputRef.current?.focus();
-      } else {
-        colorInputRef.current?.focus();
-      }
-    }, 50);
-  };
-
-  const handleAddCurrentSelection = () => {
+  const handleAddCurrentSelection = async () => {
     if (saving) return;
-    if (addMode === "size") {
-      void handleAddSize();
-      return;
-    }
-    if (addMode === "color") {
-      void handleAddColor();
-      return;
-    }
-    void handleAddBothSelections();
+    await handleAddBothSelections();
   };
 
   const handleAddBothSelections = async () => {
@@ -658,11 +596,6 @@ const ProductVariantManager = ({
       return;
     }
 
-    // Note: Stock validation is now flexible
-    // Product stock is based on variant stock sum, not the other way around
-    // So we allow any stock value for variants
-    // (The confirmed product stock will automatically update)
-
     setSaving(true);
     setError(null);
     try {
@@ -673,7 +606,6 @@ const ProductVariantManager = ({
         return;
       }
 
-      // Safety check: ensure variant belongs to current product
       if (sizeItem.productId !== productId) {
         setError(
           `ERROR: Variant belongs to different product (${sizeItem.productId} vs ${productId}). Please refresh.`,
@@ -708,11 +640,6 @@ const ProductVariantManager = ({
       return;
     }
 
-    // Note: Stock validation is now flexible
-    // Product stock is based on variant stock sum, not the other way around
-    // So we allow any stock value for variants
-    // (The confirmed product stock will automatically update)
-
     setSaving(true);
     setError(null);
     try {
@@ -723,7 +650,6 @@ const ProductVariantManager = ({
         return;
       }
 
-      // Safety check: ensure variant belongs to current product
       if (color.productId !== productId) {
         setError(
           `ERROR: Variant belongs to different product (${color.productId} vs ${productId}). Please refresh.`,
@@ -752,158 +678,199 @@ const ProductVariantManager = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="គ្រប់គ្រងទំហំ និងពណ៌">
-      <div style={{ width: "100%", display: "grid", gap: "16px" }}>
+      <div style={{ width: "100%", display: "grid", gap: "18px" }}>
+        {/* Header Card - Modern Design */}
         <div
           style={{
-            background:
-              "linear-gradient(135deg, #0f172a 0%, #312e81 45%, #2563eb 100%)",
-            border: "1px solid rgba(255,255,255,0.2)",
-            borderRadius: "20px",
-            padding: "18px",
+            background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+            border: "none",
+            borderRadius: "16px",
+            padding: "20px",
             color: "#fff",
-            boxShadow: "0 18px 45px rgba(15, 23, 42, 0.18)",
+            boxShadow: "0 8px 32px rgba(102, 126, 234, 0.25)",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              gap: "12px",
-              flexWrap: "wrap",
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  color: "#c7d2fe",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                Product inventory
-              </div>
-              <div
-                style={{
-                  fontSize: "20px",
-                  fontWeight: 700,
-                  color: "#fff",
-                  marginTop: "4px",
-                }}
-              >
-                {productName}
-              </div>
-              <div
-                style={{ fontSize: "13px", color: "#e2e8f0", marginTop: "6px" }}
-              >
-              បន្ថែមទំហំ និងពណ៌៕  
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleAddSuggestedSet()}
-              disabled={saving}
+          <div style={{ marginBottom: "16px" }}>
+            <div
               style={{
-                border: "none",
-                background: "rgba(255,255,255,0.16)",
-                color: "#fff",
-                padding: "10px 14px",
-                borderRadius: "999px",
-                fontSize: "13px",
+                fontSize: "11px",
                 fontWeight: 700,
-                cursor: saving ? "not-allowed" : "pointer",
-                opacity: saving ? 0.7 : 1,
+                color: "rgba(255,255,255,0.75)",
+                letterSpacing: "0.12em",
+                textTransform: "uppercase",
               }}
             >
-              {saving ? "Working..." : "បន្ថែមទំហំ និងពណ៌ដែលបានផ្តល់អោយ"}
-            </button>
+              ផលិតផល
+            </div>
+            <div
+              style={{
+                fontSize: "24px",
+                fontWeight: 700,
+                color: "#fff",
+                marginTop: "8px",
+                wordBreak: "break-word",
+              }}
+            >
+              {productName}
+            </div>
           </div>
 
+          {/* Stats Grid */}
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-              gap: "10px",
-              marginTop: "14px",
+              gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+              gap: "12px",
             }}
           >
             <div
               style={{
-                background: "#fff",
+                background: "rgba(255,255,255,0.15)",
                 borderRadius: "12px",
-                padding: "12px",
-                border: "1px solid #e2e8f0",
+                padding: "14px",
+                border: "1px solid rgba(255,255,255,0.1)",
+                backdropFilter: "blur(8px)",
               }}
             >
-              <div style={{ fontSize: "12px", color: "#64748b" }}>ទំហំ</div>
               <div
                 style={{
-                  fontSize: "22px",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "rgba(255,255,255,0.8)",
+                  marginBottom: "6px",
+                }}
+              >
+                ទំហំ
+              </div>
+              <div
+                style={{
+                  fontSize: "28px",
                   fontWeight: 700,
-                  color: "#64748b",
-                  marginTop: "4px",
+                  color: "#fff",
+                  lineHeight: 1,
                 }}
               >
                 {sizes.length}
               </div>
             </div>
+
             <div
               style={{
-                background: "#fff",
+                background: "rgba(255,255,255,0.15)",
                 borderRadius: "12px",
-                padding: "12px",
-                border: "1px solid #e2e8f0",
+                padding: "14px",
+                border: "1px solid rgba(255,255,255,0.1)",
+                backdropFilter: "blur(8px)",
               }}
             >
-              <div style={{ fontSize: "12px", color: "#64748b" }}>ពណ៌</div>
               <div
                 style={{
-                  fontSize: "22px",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "rgba(255,255,255,0.8)",
+                  marginBottom: "6px",
+                }}
+              >
+                ពណ៌
+              </div>
+              <div
+                style={{
+                  fontSize: "28px",
                   fontWeight: 700,
-                  color: "#64748b",
-                  marginTop: "4px",
+                  color: "#fff",
+                  lineHeight: 1,
                 }}
               >
                 {colors.length}
               </div>
             </div>
+
             <div
               style={{
-                background: "#fff",
+                background: "rgba(255,255,255,0.15)",
                 borderRadius: "12px",
-                padding: "12px",
-                border: "1px solid #e2e8f0",
+                padding: "14px",
+                border: "1px solid rgba(255,255,255,0.1)",
+                backdropFilter: "blur(8px)",
               }}
             >
-              <div style={{ fontSize: "12px", color: "#64748b" }}>ស្តុក</div>
               <div
                 style={{
-                  fontSize: "22px",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "rgba(255,255,255,0.8)",
+                  marginBottom: "6px",
+                }}
+              >
+                ស្តុក
+              </div>
+              <div
+                style={{
+                  fontSize: "28px",
                   fontWeight: 700,
-                  color: "#64748b",
-                  marginTop: "4px",
+                  color: "#fff",
+                  lineHeight: 1,
                 }}
               >
                 {confirmedProductStock}
               </div>
             </div>
           </div>
+
+          {/* Quick Add Button */}
+          <button
+            type="button"
+            onClick={() => void handleAddSuggestedSet()}
+            disabled={saving || loading}
+            style={{
+              marginTop: "16px",
+              width: "100%",
+              border: "1px solid rgba(255,255,255,0.3)",
+              background: "rgba(255,255,255,0.1)",
+              color: "#fff",
+              padding: "12px",
+              borderRadius: "10px",
+              fontSize: "14px",
+              fontWeight: 600,
+              cursor: saving || loading ? "not-allowed" : "pointer",
+              opacity: saving || loading ? 0.6 : 1,
+              transition: "all 0.2s ease",
+            }}
+            onMouseEnter={(e) => {
+              if (!saving && !loading) {
+                e.currentTarget.style.background = "rgba(255,255,255,0.15)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(255,255,255,0.1)";
+            }}
+          >
+            {saving
+              ? "🔄 កំពុងដំណើរការ..."
+              : loading
+                ? "⏳ កំពុងផ្ទុក..."
+                : "➕ បន្ថែមទំហំ និងពណ៌ដែលបានផ្តល់អោយ"}
+          </button>
         </div>
 
+        {/* Messages */}
         {error && (
           <div
             style={{
               background: "#fef2f2",
               border: "1px solid #fecaca",
               borderRadius: "12px",
-              padding: "12px 14px",
+              padding: "14px",
               color: "#b91c1c",
               fontSize: "14px",
+              fontWeight: 500,
+              display: "flex",
+              gap: "10px",
+              alignItems: "flex-start",
             }}
           >
-            {error}
+            <span style={{ fontSize: "16px", flexShrink: 0 }}>⚠️</span>
+            <div>{error}</div>
           </div>
         )}
 
@@ -913,150 +880,154 @@ const ProductVariantManager = ({
               background: "#ecfdf5",
               border: "1px solid #d1fae5",
               borderRadius: "12px",
-              padding: "12px 14px",
+              padding: "14px",
               color: "#047857",
               fontSize: "14px",
+              fontWeight: 500,
+              display: "flex",
+              gap: "10px",
+              alignItems: "flex-start",
             }}
           >
-            {feedback}
+            <span style={{ fontSize: "16px", flexShrink: 0 }}>✅</span>
+            <div>{feedback}</div>
           </div>
         )}
 
+        {/* Add Form Section */}
         <div
           style={{
-            border: "1px solid #e2e8f0",
-            borderRadius: "18px",
-            padding: "16px",
-            background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
-            boxShadow: "0 12px 30px rgba(15, 23, 42, 0.06)",
+            border: "1px solid #e5e7eb",
+            borderRadius: "14px",
+            padding: "18px",
+            background: "#fff",
+            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "12px",
-              flexWrap: "wrap",
-            }}
-          >
-            <div>
-              <div
-                style={{ fontSize: "12px", fontWeight: 700, color: "#6366f1" }}
-              >
-               បន្ថែមរហ័ស
-              </div>
-              <div
-                style={{ fontSize: "14px", color: "#0f172a", marginTop: "2px" }}
-              >
-              ជ្រើសរើស​ម៉ូដ​មួយ ហើយ​បង្កើត​ទំហំ ឬ​ពណ៌​ថ្មី​ក្នុង​មួយ​ជំហាន។
-              </div>
-            </div>
-            <div
+          <div style={{ marginBottom: "16px" }}>
+            <h4
               style={{
-                display: "inline-flex",
-                padding: "4px",
-                borderRadius: "999px",
-                background: "#f1f5f9",
-                gap: "4px",
+                fontSize: "15px",
+                fontWeight: 700,
+                color: "#111827",
+                margin: 0,
+                marginBottom: "4px",
               }}
             >
-              <button
-                type="button"
-                onClick={() => switchQuickAddMode("size")}
-                style={{
-                  border: "none",
-                  background: addMode === "size" ? "#fff" : "transparent",
-                  color: addMode === "size" ? "#2563eb" : "#64748b",
-                  borderRadius: "999px",
-                  padding: "8px 12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow:
-                    addMode === "size"
-                      ? "0 4px 10px rgba(37, 99, 235, 0.15)"
-                      : "none",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                ទំហំ
-              </button>
-              <button
-                type="button"
-                onClick={() => switchQuickAddMode("color")}
-                style={{
-                  border: "none",
-                  background: addMode === "color" ? "#fff" : "transparent",
-                  color: addMode === "color" ? "#2563eb" : "#64748b",
-                  borderRadius: "999px",
-                  padding: "8px 12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow:
-                    addMode === "color"
-                      ? "0 4px 10px rgba(37, 99, 235, 0.15)"
-                      : "none",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                ពណ៌
-              </button>
-              <button
-                type="button"
-                onClick={() => switchQuickAddMode("both")}
-                style={{
-                  border: "none",
-                  background: addMode === "both" ? "#fff" : "transparent",
-                  color: addMode === "both" ? "#2563eb" : "#64748b",
-                  borderRadius: "999px",
-                  padding: "8px 12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow:
-                    addMode === "both"
-                      ? "0 4px 10px rgba(37, 99, 235, 0.15)"
-                      : "none",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                ទំហំ និងពណ៌
-              </button>
-            </div>
+              បន្ថែមទំហំ ឬពណ៌ថ្មី
+            </h4>
+            <p
+              style={{
+                fontSize: "13px",
+                color: "#6b7280",
+                margin: 0,
+              }}
+            >
+              ជ្រើសរើសប្រភេទ រួចបង្ហាប់ដែលចង់បន្ថែម
+            </p>
           </div>
 
+          {/* Input Form - Size and Color together */}
           <div
             key={`quick-add-${quickAddPanelKey}`}
-            style={{
-              display: "flex",
-              gap: "10px",
-              marginTop: "12px",
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
+            style={{ display: "grid", gap: "12px" }}
           >
-            {addMode === "size" ? (
-              <>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "10px",
+                alignItems: "end",
+              }}
+            >
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#374151",
+                    marginBottom: "6px",
+                  }}
+                >
+                  ទំហំ
+                </label>
                 <input
                   ref={sizeInputRef}
                   value={sizeInput}
                   onChange={(event) => setSizeInput(event.target.value)}
                   onKeyDown={handleSizeInputKeyDown}
-                  placeholder="បញ្ចូលទំហំ"
+                  placeholder="ឧ. M, L, XL"
                   className="form-control"
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
                   inputMode="text"
                   style={{
-                    flex: 1,
-                    minWidth: "180px",
                     padding: "10px 12px",
                     fontSize: "14px",
                     borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid #d1d5db",
                     background: "#fff",
+                    width: "100%",
+                    boxSizing: "border-box",
                   }}
                 />
+              </div>
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#374151",
+                    marginBottom: "6px",
+                  }}
+                >
+                  ពណ៌
+                </label>
+                <input
+                  ref={colorInputRef}
+                  value={colorNameInput}
+                  onChange={(event) => setColorNameInput(event.target.value)}
+                  onKeyDown={handleColorInputKeyDown}
+                  placeholder="ឧ. Red, Blue"
+                  className="form-control"
+                  autoComplete="off"
+                  spellCheck={false}
+                  style={{
+                    padding: "10px 12px",
+                    fontSize: "14px",
+                    borderRadius: "10px",
+                    border: "1px solid #d1d5db",
+                    background: "#fff",
+                    width: "100%",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr auto auto",
+                gap: "10px",
+                alignItems: "end",
+              }}
+            >
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#374151",
+                    marginBottom: "6px",
+                  }}
+                >
+                  ស្តុក
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -1065,1097 +1036,831 @@ const ProductVariantManager = ({
                   value={sizeStockInput}
                   onChange={(event) => setSizeStockInput(event.target.value)}
                   onKeyDown={handleSizeInputKeyDown}
-                  placeholder="ស្តុក"
+                  placeholder="0"
                   className="form-control"
                   style={{
-                    width: "92px",
                     padding: "10px 12px",
                     fontSize: "14px",
                     borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid #d1d5db",
                     background: "#fff",
+                    width: "100%",
+                    boxSizing: "border-box",
                   }}
                 />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleAddCurrentSelection}
-                  disabled={saving}
-                  style={{ borderRadius: "10px", minWidth: "90px" }}
+              </div>
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#374151",
+                    marginBottom: "6px",
+                  }}
                 >
-                  {saving ? "Adding..." : "បន្ថែមទំហំ"}
-                </button>
-              </>
-            ) : addMode === "color" ? (
-              <>
-                <input
-                  ref={colorInputRef}
-                  value={colorNameInput}
-                  onChange={(event) => setColorNameInput(event.target.value)}
-                  onKeyDown={handleColorInputKeyDown}
-                  placeholder="បញ្ចូលពណ៌"
-                  className="form-control"
-                  autoComplete="off"
-                  spellCheck={false}
-                  style={{
-                    flex: 1,
-                    minWidth: "180px",
-                    padding: "10px 12px",
-                    fontSize: "14px",
-                    borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    background: "#fff",
-                  }}
-                />
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputMode="numeric"
-                  value={colorStockInput}
-                  onChange={(event) => setColorStockInput(event.target.value)}
-                  onKeyDown={handleColorInputKeyDown}
-                  placeholder="ស្តុក"
-                  className="form-control"
-                  style={{
-                    width: "92px",
-                    padding: "10px 12px",
-                    fontSize: "14px",
-                    borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    background: "#fff",
-                  }}
-                />
+                  ពណ៌
+                </label>
                 <input
                   type="color"
                   value={colorHexInput}
                   onChange={(event) => setColorHexInput(event.target.value)}
                   style={{
-                    width: "44px",
-                    height: "44px",
-                    border: "1px solid #cbd5e1",
+                    width: "50px",
+                    height: "40px",
+                    border: "1px solid #d1d5db",
                     borderRadius: "10px",
                     padding: "2px",
                     background: "transparent",
                     cursor: "pointer",
                   }}
                 />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleAddCurrentSelection}
-                  disabled={saving}
-                  style={{ borderRadius: "10px", minWidth: "92px" }}
-                >
-                  {saving ? "Adding..." : "បន្ថែមពណ៌"}
-                </button>
-              </>
-            ) : (
-              <div
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleAddBothSelections()}
+                disabled={saving}
                 style={{
-                  width: "100%",
-                  display: "grid",
-                  gap: "10px",
+                  borderRadius: "10px",
+                  padding: "10px 16px",
+                  background: saving
+                    ? "#d1d5db"
+                    : "linear-gradient(135deg, #667eea, #764ba2)",
+                  color: "#fff",
+                  border: "none",
+                  fontWeight: 600,
+                  cursor: saving ? "not-allowed" : "pointer",
+                  fontSize: "14px",
                 }}
               >
-                <div
-                  style={{
-                    display: "grid",
-                    gap: "10px",
-                    gridTemplateColumns:
-                      "minmax(0, 1fr) minmax(0, 1fr) 92px 44px auto",
-                    alignItems: "center",
-                    padding: "12px",
-                    borderRadius: "12px",
-                    border: "1px solid #e2e8f0",
-                    background: "#f8fafc",
-                  }}
-                >
-                  <input
-                    ref={sizeInputRef}
-                    value={sizeInput}
-                    onChange={(event) => setSizeInput(event.target.value)}
-                    onKeyDown={handleSizeInputKeyDown}
-                    placeholder="ទំហំ"
-                    className="form-control"
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    inputMode="text"
-                    style={{
-                      padding: "10px 12px",
-                      fontSize: "14px",
-                      borderRadius: "10px",
-                      border: "1px solid #cbd5e1",
-                      background: "#fff",
-                    }}
-                  />
-                  <input
-                    ref={colorInputRef}
-                    value={colorNameInput}
-                    onChange={(event) => setColorNameInput(event.target.value)}
-                    onKeyDown={handleColorInputKeyDown}
-                    placeholder="ពណ៌"
-                    className="form-control"
-                    autoComplete="off"
-                    spellCheck={false}
-                    style={{
-                      padding: "10px 12px",
-                      fontSize: "14px",
-                      borderRadius: "10px",
-                      border: "1px solid #cbd5e1",
-                      background: "#fff",
-                    }}
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputMode="numeric"
-                    value={sizeStockInput}
-                    onChange={(event) => setSizeStockInput(event.target.value)}
-                    onKeyDown={handleSizeInputKeyDown}
-                    placeholder="ស្តុក"
-                    className="form-control"
-                    style={{
-                      padding: "10px 12px",
-                      fontSize: "14px",
-                      borderRadius: "10px",
-                      border: "1px solid #cbd5e1",
-                      background: "#fff",
-                    }}
-                  />
-                  <input
-                    type="color"
-                    value={colorHexInput}
-                    onChange={(event) => setColorHexInput(event.target.value)}
-                    style={{
-                      width: "44px",
-                      height: "44px",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      padding: "2px",
-                      background: "transparent",
-                      cursor: "pointer",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void handleAddBothSelections()}
-                    disabled={saving}
-                    style={{ borderRadius: "10px", minWidth: "110px" }}
-                  >
-                    {saving ? "Adding..." : "បន្ថែមទំហំ និងពណ៌"}
-                  </button>
-                </div>
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#64748b",
-                    paddingLeft: "4px",
-                  }}
-                >
-                 ទាំង​ទំហំ និងពណ៌​ដែល​អ្នក​បូក​បញ្ចូល​គ្នា។
-                </div>
-              </div>
-            )}
+                {saving ? "..." : "បន្ថែម"}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: "grid", gap: "14px" }}>
-          {addMode === "size" && (
-            <section
+        {/* Sizes Section */}
+        <section
+          style={{
+            border: "1px solid #e5e7eb",
+            borderRadius: "14px",
+            padding: "18px",
+            background: "#fff",
+            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "14px",
+            }}
+          >
+            <div>
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  color: "#111827",
+                }}
+              >
+                📏 ទំហំដែលបានបន្ថែម
+              </h4>
+              <p
+                style={{
+                  margin: "4px 0 0",
+                  fontSize: "13px",
+                  color: "#6b7280",
+                }}
+              >
+                ដកលុប ឬកែប្រែទំហំដែលមាន
+              </p>
+            </div>
+            <span
               style={{
-                border: "1px solid #e2e8f0",
-                borderRadius: "14px",
-                padding: "16px",
-                background: "#fff",
-                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+                fontSize: "12px",
+                color: "#6b7280",
+                background: "#f3f4f6",
+                padding: "6px 12px",
+                borderRadius: "20px",
+                fontWeight: 600,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <div>
-                  <h4
-                    style={{
-                      margin: 0,
-                      fontSize: "16px",
-                      fontWeight: 700,
-                      color: "#111827",
-                    }}
-                  >
-                    ទំហំ
-                  </h4>
-                  <p
-                    style={{
-                      margin: "4px 0 0",
-                      fontSize: "13px",
-                      color: "#64748b",
-                    }}
-                  >
-                  ប្រើទំហំស្តង់ដារ ឬបន្ថែមទំហំផ្ទាល់ខ្លួនរបស់អ្នក។
-                  </p>
-                </div>
-                <span
+              {sizes.length} ទំហំ
+            </span>
+          </div>
+
+          {loading ? (
+            <div
+              style={{
+                color: "#6b7280",
+                fontSize: "14px",
+                padding: "20px",
+                textAlign: "center",
+              }}
+            >
+              ⏳ កំពុងផ្ទុក...
+            </div>
+          ) : sizes.length > 0 ? (
+            <div style={{ display: "grid", gap: "10px" }}>
+              {sizes.map((item) => (
+                <div
+                  key={item.id}
                   style={{
-                    fontSize: "12px",
-                    color: "#475569",
-                    background: "#f1f5f9",
-                    padding: "6px 10px",
-                    borderRadius: "999px",
-                    fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    padding: "14px",
+                    borderRadius: "10px",
+                    border: "1px solid #e5e7eb",
+                    background: "#f9fafb",
+                    transition: "all 0.2s ease",
                   }}
                 >
-                  {sizes.length} items
-                </span>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  flexWrap: "wrap",
-                  marginBottom: "12px",
-                }}
-              >
-                {sizePresets.map((preset) => {
-                  const isSaved = existingSizeValues.has(preset.toLowerCase());
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setSizeInput(preset);
-                        setError(null);
-                        window.setTimeout(
-                          () => sizeInputRef.current?.focus(),
-                          40,
-                        );
-                      }}
-                      style={{
-                        border: isSaved
-                          ? "1px solid #10b981"
-                          : "1px solid #e2e8f0",
-                        background: isSaved ? "#ecfdf5" : "#f8fafc",
-                        color: isSaved ? "#047857" : "#475569",
-                        borderRadius: "999px",
-                        padding: "7px 10px",
-                        cursor: "pointer",
-                        fontWeight: 600,
-                        fontSize: "12px",
-                      }}
-                    >
-                      {preset}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ display: "grid", gap: "8px" }}>
-                {loading ? (
-                  <div style={{ color: "#64748b", fontSize: "13px" }}>
-                    Loading sizes...
-                  </div>
-                ) : sizes.length > 0 ? (
-                  sizes.map((item) => (
+                  {editingSizeId === item.id ? (
                     <div
-                      key={item.id}
                       style={{
                         display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
                         gap: "8px",
-                        padding: "10px 12px",
-                        borderRadius: "10px",
-                        border: "1px solid #e2e8f0",
-                        background: "#f8fafc",
+                        flex: 1,
+                        alignItems: "center",
                       }}
                     >
-                      {editingSizeId === item.id ? (
-                        <div className="variant-inline-editor">
-                          <div className="variant-inline-meta">
-                            <span className="variant-inline-label">
-                              Editing size
-                            </span>
-                            <span className="variant-inline-value">
-                              {item.size}
-                            </span>
-                          </div>
-                          <input
-                            key={`size-edit-${item.id}`}
-                            ref={sizeEditInputRef}
-                            autoFocus
-                            value={editingSizeValue}
-                            disabled={saving}
-                            onChange={(event) =>
-                              setEditingSizeValue(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                void handleUpdateSize(item.id);
-                              }
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                cancelSizeEdit();
-                              }
-                            }}
-                            className="form-control variant-inline-input"
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder="Size"
-                            style={{ flex: "1 1 140px" }}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={() => void handleUpdateSize(item.id)}
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-action"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={cancelSizeEdit}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : editingSizeStockId === item.id ? (
-                        <div className="variant-inline-editor">
-                          <div className="variant-inline-meta">
-                            <span className="variant-inline-label">
-                              Editing stock
-                            </span>
-                            <span className="variant-inline-value">
-                              {item.size} • {item.stock}
-                            </span>
-                          </div>
-                          <input
-                            key={`size-stock-edit-${item.id}`}
-                            ref={sizeStockEditInputRef}
-                            autoFocus
-                            type="text"
-                            value={editingStockValue}
-                            onChange={(event) =>
-                              setEditingStockValue(
-                                event.target.value.replace(/\D/g, ""),
-                              )
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                void handleUpdateSizeStock(item.id);
-                              }
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                cancelStockEdit();
-                              }
-                            }}
-                            className="form-control variant-inline-input variant-inline-input--stock"
-                            placeholder="Stock"
-                            inputMode="numeric"
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={() => void handleUpdateSizeStock(item.id)}
-                            disabled={saving}
-                          >
-                            {saving ? "..." : "Save"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-action"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={cancelStockEdit}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "10px",
-                              flex: 1,
-                            }}
-                          >
-                            <span style={{ fontWeight: 700, color: "#111827" }}>
-                              {item.size}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                startEditingStock(
-                                  "size",
-                                  item.id,
-                                  item.stock || 0,
-                                )
-                              }
-                              style={{
-                                border: "none",
-                                fontSize: "12px",
-                                color: item.stock === 0 ? "#dc2626" : "#047857",
-                                background:
-                                  item.stock === 0
-                                    ? "rgba(220, 38, 38, 0.08)"
-                                    : "rgba(4, 120, 87, 0.08)",
-                                padding: "4px 8px",
-                                borderRadius: "999px",
-                                fontWeight: 700,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Stock: {item.stock}
-                            </button>
-                          </div>
-                          <div style={{ display: "flex", gap: "6px" }}>
-                            <button
-                              type="button"
-                              onClick={() => startEditingSize(item)}
-                              style={{
-                                border: "none",
-                                background: "transparent",
-                                color: "#2563eb",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                fontSize: "12px",
-                              }}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteSize(item.id)}
-                              style={{
-                                border: "none",
-                                background: "transparent",
-                                color: "#dc2626",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                fontSize: "12px",
-                              }}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </>
-                      )}
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          color: "#667eea",
+                          fontSize: "13px",
+                        }}
+                      >
+                        កែប្រែ:
+                      </div>
+                      <input
+                        key={`size-edit-${item.id}`}
+                        ref={sizeEditInputRef}
+                        autoFocus
+                        value={editingSizeValue}
+                        disabled={saving}
+                        onChange={(event) =>
+                          setEditingSizeValue(event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleUpdateSize(item.id);
+                          }
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelSizeEdit();
+                          }
+                        }}
+                        className="form-control"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="ទំហំ"
+                        style={{
+                          flex: 1,
+                          padding: "8px 10px",
+                          fontSize: "13px",
+                          borderRadius: "8px",
+                          border: "1px solid #d1d5db",
+                          minWidth: "80px",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background:
+                            "linear-gradient(135deg, #667eea, #764ba2)",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={() => void handleUpdateSize(item.id)}
+                      >
+                        រក្សាទុក
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-action"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background: "#e5e7eb",
+                          color: "#374151",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={cancelSizeEdit}
+                      >
+                        បោះបង់
+                      </button>
                     </div>
-                  ))
-                ) : (
-                  <div style={{ color: "#94a3b8", fontSize: "13px" }}>
-                    No sizes added yet.
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {addMode === "color" && (
-            <section
-              style={{
-                border: "1px solid #e2e8f0",
-                borderRadius: "14px",
-                padding: "16px",
-                background: "#fff",
-                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <div>
-                  <h4
-                    style={{
-                      margin: 0,
-                      fontSize: "16px",
-                      fontWeight: 700,
-                      color: "#111827",
-                    }}
-                  >
-                    ពណ៌
-                  </h4>
-                  <p
-                    style={{
-                      margin: "4px 0 0",
-                      fontSize: "13px",
-                      color: "#64748b",
-                    }}
-                  >
-                   បន្ថែមពណ៌ស្តង់ដារ ឬបន្ថែមពណ៌ផ្ទាល់ខ្លួនរបស់អ្នក។
-                  </p>
-                </div>
-                <span
-                  style={{
-                    fontSize: "12px",
-                    color: "#475569",
-                    background: "#f1f5f9",
-                    padding: "6px 10px",
-                    borderRadius: "999px",
-                    fontWeight: 700,
-                  }}
-                >
-                  {colors.length} items
-                </span>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  flexWrap: "wrap",
-                  marginBottom: "12px",
-                }}
-              >
-                {colorPresets.map((preset) => (
-                  <button
-                    key={preset.name}
-                    type="button"
-                    onClick={() => {
-                      setColorNameInput(preset.name);
-                      setColorHexInput(preset.hex);
-                      setError(null);
-                    }}
-                    style={{
-                      border: "1px solid #e2e8f0",
-                      borderRadius: "999px",
-                      padding: "7px 10px",
-                      cursor: "pointer",
-                      background: "#f8fafc",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      color: "#475569",
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: "14px",
-                        height: "14px",
-                        borderRadius: "4px",
-                        background: preset.hex,
-                        border:
-                          preset.hex === "#f9fafb"
-                            ? "1px solid #cbd5e1"
-                            : "none",
-                        display: "inline-block",
-                      }}
-                    />
-                    {preset.name}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ display: "grid", gap: "8px" }}>
-                {loading ? (
-                  <div style={{ color: "#64748b", fontSize: "13px" }}>
-                    Loading colors...
-                  </div>
-                ) : colors.length > 0 ? (
-                  colors.map((item) => (
+                  ) : editingSizeStockId === item.id ? (
                     <div
-                      key={item.id}
                       style={{
                         display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
                         gap: "8px",
-                        padding: "10px 12px",
-                        borderRadius: "10px",
-                        border: "1px solid #e2e8f0",
-                        background: "#f8fafc",
+                        flex: 1,
+                        alignItems: "center",
                       }}
                     >
-                      {editingColorId === item.id ? (
-                        <div className="variant-inline-editor">
-                          <div className="variant-inline-meta">
-                            <span className="variant-inline-label">
-                              Editing color
-                            </span>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                              }}
-                            >
-                              <span
-                                style={{
-                                  width: "12px",
-                                  height: "12px",
-                                  borderRadius: "4px",
-                                  background: item.colorHex || "#111827",
-                                  border:
-                                    item.colorHex === "#f9fafb"
-                                      ? "1px solid #cbd5e1"
-                                      : "none",
-                                  display: "inline-block",
-                                }}
-                              />
-                              <span className="variant-inline-value">
-                                {item.colorName}
-                              </span>
-                            </div>
-                          </div>
-                          <input
-                            key={`color-edit-${item.id}`}
-                            ref={colorEditInputRef}
-                            autoFocus
-                            value={editingColorName}
-                            onChange={(event) =>
-                              setEditingColorName(event.target.value)
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                void handleUpdateColor(item.id);
-                              }
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                cancelColorEdit();
-                              }
-                            }}
-                            className="form-control variant-inline-input"
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder="Color"
-                            style={{ flex: "1 1 140px" }}
-                          />
-                          <input
-                            type="color"
-                            value={editingColorHex}
-                            onChange={(event) =>
-                              setEditingColorHex(event.target.value)
-                            }
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          color: "#667eea",
+                          fontSize: "13px",
+                          minWidth: "70px",
+                        }}
+                      >
+                        ស្តុក {item.size}:
+                      </div>
+                      <input
+                        key={`size-stock-edit-${item.id}`}
+                        ref={sizeStockEditInputRef}
+                        autoFocus
+                        type="text"
+                        value={editingStockValue}
+                        onChange={(event) =>
+                          setEditingStockValue(
+                            event.target.value.replace(/\D/g, ""),
+                          )
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleUpdateSizeStock(item.id);
+                          }
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelStockEdit();
+                          }
+                        }}
+                        className="form-control"
+                        placeholder="ស្តុក"
+                        inputMode="numeric"
+                        style={{
+                          flex: 1,
+                          padding: "8px 10px",
+                          fontSize: "13px",
+                          borderRadius: "8px",
+                          border: "1px solid #d1d5db",
+                          minWidth: "60px",
+                          maxWidth: "100px",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background:
+                            "linear-gradient(135deg, #667eea, #764ba2)",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={() => void handleUpdateSizeStock(item.id)}
+                        disabled={saving}
+                      >
+                        {saving ? "..." : "រក្សាទុក"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-action"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background: "#e5e7eb",
+                          color: "#374151",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={cancelStockEdit}
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          flex: 1,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span
                             style={{
-                              width: "34px",
-                              height: "34px",
-                              border: "1px solid #cbd5e1",
-                              borderRadius: "8px",
-                              padding: "2px",
+                              fontWeight: 700,
+                              color: "#111827",
+                              fontSize: "15px",
                             }}
-                          />
+                          >
+                            {item.size}
+                          </span>
                           <button
                             type="button"
-                            className="btn btn-primary"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={() => void handleUpdateColor(item.id)}
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-action"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={cancelColorEdit}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : editingColorStockId === item.id ? (
-                        <div className="variant-inline-editor">
-                          <div className="variant-inline-meta">
-                            <span className="variant-inline-label">
-                              Editing stock
-                            </span>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                              }}
-                            >
-                              <span
-                                style={{
-                                  width: "12px",
-                                  height: "12px",
-                                  borderRadius: "4px",
-                                  background: item.colorHex || "#111827",
-                                  border:
-                                    item.colorHex === "#f9fafb"
-                                      ? "1px solid #cbd5e1"
-                                      : "none",
-                                  display: "inline-block",
-                                }}
-                              />
-                              <span className="variant-inline-value">
-                                {item.colorName} • {item.stock}
-                              </span>
-                            </div>
-                          </div>
-                          <input
-                            key={`color-stock-edit-${item.id}`}
-                            ref={colorStockEditInputRef}
-                            autoFocus
-                            type="text"
-                            value={editingStockValue}
-                            onChange={(event) =>
-                              setEditingStockValue(
-                                event.target.value.replace(/\D/g, ""),
+                            onClick={() =>
+                              startEditingStock(
+                                "size",
+                                item.id,
+                                item.stock || 0,
                               )
                             }
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                void handleUpdateColorStock(item.id);
-                              }
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                cancelStockEdit();
-                              }
+                            style={{
+                              border: "none",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              color: item.stock === 0 ? "#dc2626" : "#047857",
+                              background:
+                                item.stock === 0
+                                  ? "rgba(220, 38, 38, 0.08)"
+                                  : "rgba(4, 120, 87, 0.08)",
+                              padding: "6px 10px",
+                              borderRadius: "6px",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease",
                             }}
-                            className="form-control variant-inline-input variant-inline-input--stock"
-                            placeholder="Stock"
-                            inputMode="numeric"
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={() => void handleUpdateColorStock(item.id)}
-                            disabled={saving}
                           >
-                            {saving ? "..." : "Save"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-action"
-                            style={{ padding: "6px 10px", fontSize: "12px" }}
-                            onClick={cancelStockEdit}
-                          >
-                            Cancel
+                            ស្តុក: {item.stock}
                           </button>
                         </div>
-                      ) : (
-                        <>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "8px",
-                              flex: 1,
-                            }}
-                          >
-                            <span
-                              style={{
-                                width: "14px",
-                                height: "14px",
-                                borderRadius: "4px",
-                                background: item.colorHex || "#111827",
-                                border:
-                                  item.colorHex === "#f9fafb"
-                                    ? "1px solid #cbd5e1"
-                                    : "none",
-                                display: "inline-block",
-                              }}
-                            />
-                            <span style={{ fontWeight: 700, color: "#111827" }}>
-                              {item.colorName}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                startEditingStock(
-                                  "color",
-                                  item.id,
-                                  item.stock || 0,
-                                )
-                              }
-                              style={{
-                                border: "none",
-                                fontSize: "12px",
-                                color: item.stock === 0 ? "#dc2626" : "#047857",
-                                background:
-                                  item.stock === 0
-                                    ? "rgba(220, 38, 38, 0.08)"
-                                    : "rgba(4, 120, 87, 0.08)",
-                                padding: "4px 8px",
-                                borderRadius: "999px",
-                                fontWeight: 700,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Stock: {item.stock}
-                            </button>
-                          </div>
-                          <div style={{ display: "flex", gap: "6px" }}>
-                            <button
-                              type="button"
-                              onClick={() => startEditingColor(item)}
-                              style={{
-                                border: "none",
-                                background: "transparent",
-                                color: "#2563eb",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                fontSize: "12px",
-                              }}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteColor(item.id)}
-                              style={{
-                                border: "none",
-                                background: "transparent",
-                                color: "#dc2626",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                fontSize: "12px",
-                              }}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <div style={{ color: "#94a3b8", fontSize: "13px" }}>
-                    No colors added yet.
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* {addMode === "both" && (
-            <section
+                      </div>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          onClick={() => startEditingSize(item)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#667eea",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            fontSize: "13px",
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            transition: "all 0.2s ease",
+                          }}
+                        >
+                          ✏️ កែប្រែ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSize(item.id)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#dc2626",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            fontSize: "13px",
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            transition: "all 0.2s ease",
+                          }}
+                        >
+                          🗑️ ដកលុប
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
               style={{
-                border: "1px solid #e2e8f0",
-                borderRadius: "14px",
-                padding: "16px",
-                background: "#fff",
-                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+                color: "#9ca3af",
+                fontSize: "14px",
+                padding: "20px",
+                textAlign: "center",
+                background: "#f9fafb",
+                borderRadius: "10px",
               }}
             >
-              <div
+              មិនមានទំហំបានបន្ថែមនៅឡើយ
+            </div>
+          )}
+        </section>
+
+        {/* Colors Section */}
+        <section
+          style={{
+            border: "1px solid #e5e7eb",
+            borderRadius: "14px",
+            padding: "18px",
+            background: "#fff",
+            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "14px",
+            }}
+          >
+            <div>
+              <h4
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
+                  margin: 0,
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  color: "#111827",
                 }}
               >
-              
-                <div>
-                  <h4
-                    style={{
-                      margin: 0,
-                      fontSize: "16px",
-                      fontWeight: 700,
-                      color: "#111827",
-                    }}
-                  >
-                    Preview and add both
-                  </h4>
-                  <p
-                    style={{
-                      margin: "4px 0 0",
-                      fontSize: "13px",
-                      color: "#64748b",
-                    }}
-                  >
-                    Fill the size and color fields and add them together in one
-                    step.
-                  </p>
-                </div>
-                <span
-                  style={{
-                    fontSize: "12px",
-                    color: "#475569",
-                    background: "#f1f5f9",
-                    padding: "6px 10px",
-                    borderRadius: "999px",
-                    fontWeight: 700,
-                  }}
-                >
-                  Combined flow
-                </span>
-              </div>
-              <div style={{ display: "grid", gap: "10px" }}>
+                🎨 ពណ៌ដែលបានបន្ថែម
+              </h4>
+              <p
+                style={{
+                  margin: "4px 0 0",
+                  fontSize: "13px",
+                  color: "#6b7280",
+                }}
+              >
+                ដកលុប ឬកែប្រែពណ៌ដែលមាន
+              </p>
+            </div>
+            <span
+              style={{
+                fontSize: "12px",
+                color: "#6b7280",
+                background: "#f3f4f6",
+                padding: "6px 12px",
+                borderRadius: "20px",
+                fontWeight: 600,
+              }}
+            >
+              {colors.length} ពណ៌
+            </span>
+          </div>
+
+          {loading ? (
+            <div
+              style={{
+                color: "#6b7280",
+                fontSize: "14px",
+                padding: "20px",
+                textAlign: "center",
+              }}
+            >
+              ⏳ កំពុងផ្ទុក...
+            </div>
+          ) : colors.length > 0 ? (
+            <div style={{ display: "grid", gap: "10px" }}>
+              {colors.map((item) => (
                 <div
+                  key={item.id}
                   style={{
-                    display: "grid",
-                    gap: "8px",
-                    padding: "12px",
-                    borderRadius: "12px",
-                    border: "1px solid #e2e8f0",
-                    background: "#f8fafc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    padding: "14px",
+                    borderRadius: "10px",
+                    border: "1px solid #e5e7eb",
+                    background: "#f9fafb",
+                    transition: "all 0.2s ease",
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#6366f1",
-                    }}
-                  >
-                    Size
-                  </div>
-                  <div
-                    style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-                  >
-                    <input
-                      value={sizeInput}
-                      onChange={(event) => setSizeInput(event.target.value)}
-                      onKeyDown={handleSizeInputKeyDown}
-                      placeholder="Enter size, e.g. XL"
-                      className="form-control"
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      inputMode="text"
+                  {editingColorId === item.id ? (
+                    <div
                       style={{
+                        display: "flex",
+                        gap: "8px",
                         flex: 1,
-                        minWidth: "180px",
-                        padding: "10px 12px",
-                        fontSize: "14px",
-                        borderRadius: "10px",
-                        border: "1px solid #cbd5e1",
-                        background: "#fff",
+                        alignItems: "center",
                       }}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={sizeStockInput}
-                      onChange={(event) =>
-                        setSizeStockInput(event.target.value)
-                      }
-                      onKeyDown={handleSizeInputKeyDown}
-                      placeholder="Stock"
-                      className="form-control"
+                    >
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          color: "#667eea",
+                          fontSize: "13px",
+                        }}
+                      >
+                        កែប្រែ:
+                      </div>
+                      <input
+                        key={`color-edit-${item.id}`}
+                        ref={colorEditInputRef}
+                        autoFocus
+                        value={editingColorName}
+                        onChange={(event) =>
+                          setEditingColorName(event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleUpdateColor(item.id);
+                          }
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelColorEdit();
+                          }
+                        }}
+                        className="form-control"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="ពណ៌"
+                        style={{
+                          flex: 1,
+                          padding: "8px 10px",
+                          fontSize: "13px",
+                          borderRadius: "8px",
+                          border: "1px solid #d1d5db",
+                          minWidth: "80px",
+                        }}
+                      />
+                      <input
+                        type="color"
+                        value={editingColorHex}
+                        onChange={(event) =>
+                          setEditingColorHex(event.target.value)
+                        }
+                        style={{
+                          width: "40px",
+                          height: "40px",
+                          border: "1px solid #d1d5db",
+                          borderRadius: "8px",
+                          padding: "2px",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background:
+                            "linear-gradient(135deg, #667eea, #764ba2)",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={() => void handleUpdateColor(item.id)}
+                      >
+                        រក្សាទុក
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-action"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background: "#e5e7eb",
+                          color: "#374151",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={cancelColorEdit}
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  ) : editingColorStockId === item.id ? (
+                    <div
                       style={{
-                        width: "92px",
-                        padding: "10px 12px",
-                        fontSize: "14px",
-                        borderRadius: "10px",
-                        border: "1px solid #cbd5e1",
-                        background: "#fff",
-                      }}
-                    />
-                  </div>
-                </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gap: "8px",
-                    padding: "12px",
-                    borderRadius: "12px",
-                    border: "1px solid #e2e8f0",
-                    background: "#f8fafc",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#6366f1",
-                    }}
-                  >
-                    Color
-                  </div>
-                  <div
-                    style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-                  >
-                    <input
-                      value={colorNameInput}
-                      onChange={(event) =>
-                        setColorNameInput(event.target.value)
-                      }
-                      onKeyDown={handleColorInputKeyDown}
-                      placeholder="Color name"
-                      className="form-control"
-                      autoComplete="off"
-                      spellCheck={false}
-                      style={{
+                        display: "flex",
+                        gap: "8px",
                         flex: 1,
-                        minWidth: "180px",
-                        padding: "10px 12px",
-                        fontSize: "14px",
-                        borderRadius: "10px",
-                        border: "1px solid #cbd5e1",
-                        background: "#fff",
+                        alignItems: "center",
                       }}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={colorStockInput}
-                      onChange={(event) =>
-                        setColorStockInput(event.target.value)
-                      }
-                      onKeyDown={handleColorInputKeyDown}
-                      placeholder="Stock"
-                      className="form-control"
-                      style={{
-                        width: "92px",
-                        padding: "10px 12px",
-                        fontSize: "14px",
-                        borderRadius: "10px",
-                        border: "1px solid #cbd5e1",
-                        background: "#fff",
-                      }}
-                    />
-                    <input
-                      type="color"
-                      value={colorHexInput}
-                      onChange={(event) => setColorHexInput(event.target.value)}
-                      style={{
-                        width: "44px",
-                        height: "44px",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "10px",
-                        padding: "2px",
-                        background: "transparent",
-                        cursor: "pointer",
-                      }}
-                    />
-                  </div>
+                    >
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          color: "#667eea",
+                          fontSize: "13px",
+                          minWidth: "100px",
+                        }}
+                      >
+                        ស្តុក {item.colorName}:
+                      </div>
+                      <input
+                        key={`color-stock-edit-${item.id}`}
+                        ref={colorStockEditInputRef}
+                        autoFocus
+                        type="text"
+                        value={editingStockValue}
+                        onChange={(event) =>
+                          setEditingStockValue(
+                            event.target.value.replace(/\D/g, ""),
+                          )
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleUpdateColorStock(item.id);
+                          }
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            cancelStockEdit();
+                          }
+                        }}
+                        className="form-control"
+                        placeholder="ស្តុក"
+                        inputMode="numeric"
+                        style={{
+                          flex: 1,
+                          padding: "8px 10px",
+                          fontSize: "13px",
+                          borderRadius: "8px",
+                          border: "1px solid #d1d5db",
+                          minWidth: "60px",
+                          maxWidth: "100px",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background:
+                            "linear-gradient(135deg, #667eea, #764ba2)",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={() => void handleUpdateColorStock(item.id)}
+                        disabled={saving}
+                      >
+                        {saving ? "..." : "រក្សាទុក"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-action"
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          background: "#e5e7eb",
+                          color: "#374151",
+                          border: "none",
+                          borderRadius: "8px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                        onClick={cancelStockEdit}
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          flex: 1,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: "16px",
+                              height: "16px",
+                              borderRadius: "4px",
+                              background: item.colorHex || "#111827",
+                              border:
+                                item.colorHex === "#f9fafb"
+                                  ? "1px solid #d1d5db"
+                                  : "none",
+                              display: "inline-block",
+                            }}
+                          />
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              color: "#111827",
+                              fontSize: "15px",
+                            }}
+                          >
+                            {item.colorName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startEditingStock(
+                                "color",
+                                item.id,
+                                item.stock || 0,
+                              )
+                            }
+                            style={{
+                              border: "none",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              color: item.stock === 0 ? "#dc2626" : "#047857",
+                              background:
+                                item.stock === 0
+                                  ? "rgba(220, 38, 38, 0.08)"
+                                  : "rgba(4, 120, 87, 0.08)",
+                              padding: "6px 10px",
+                              borderRadius: "6px",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease",
+                            }}
+                          >
+                            ស្តុក: {item.stock}
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          onClick={() => startEditingColor(item)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#667eea",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            fontSize: "13px",
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            transition: "all 0.2s ease",
+                          }}
+                        >
+                          ✏️ កែប្រែ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteColor(item.id)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#dc2626",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            fontSize: "13px",
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            transition: "all 0.2s ease",
+                          }}
+                        >
+                          🗑️ ដកលុប
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => void handleAddBothSelections()}
-                    disabled={saving}
-                    style={{ borderRadius: "10px", minWidth: "110px" }}
-                  >
-                    {saving ? "Adding..." : "Add both"}
-                  </button>
-                </div>
-              </div>
-            </section>
-          )} */}
-        </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                color: "#9ca3af",
+                fontSize: "14px",
+                padding: "20px",
+                textAlign: "center",
+                background: "#f9fafb",
+                borderRadius: "10px",
+              }}
+            >
+              មិនមានពណ៌បានបន្ថែមនៅឡើយ
+            </div>
+          )}
+        </section>
       </div>
     </Modal>
   );

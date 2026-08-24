@@ -10,7 +10,7 @@ import {
   fetchSales,
   type Sale,
 } from "../services/saleService";
-
+import Header from "../components/header/Header";
 type ReportTab = "daily" | "monthly" | "annual" | "custom";
 
 const formatIsoDate = (date: Date) => {
@@ -455,7 +455,7 @@ const SalesReports = () => {
 
   return (
     <main className="main-content">
-      <div className="top-bar">
+      {/* <div className="top-bar">
         <div className="page-title">
           <h1>របាយការណ៍លក់</h1>
           <p>ការវិភាគលម្អិតអំពីការលក់</p>
@@ -472,7 +472,12 @@ const SalesReports = () => {
             </div>
           </div>
         </div>
-      </div>
+      </div> */}
+
+      <Header
+        title="របាយការណ៍លក់"
+        subtitle="ការវិភាគលម្អិតអំពីការលក់"
+      />
 
       <div className="content-wrapper">
         <div className="summary-cards">

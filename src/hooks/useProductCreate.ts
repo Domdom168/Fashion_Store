@@ -107,8 +107,8 @@ export const useProductCreate = (): ProductCreateHookResult => {
         payload.append("ImageFile", formData.imageFile);
 
         if (formData.additionalImages && formData.additionalImages.length > 0) {
-          formData.additionalImages.forEach((file, index) => {
-            payload.append(`AdditionalImages[${index}]`, file);
+          formData.additionalImages.forEach((file) => {
+            payload.append("AdditionalImages", file);
           });
         }
 

@@ -73,7 +73,7 @@ export const createUser = async (userData: {
   email: string;
   password: string;
   phone?: string;
-  role: 'admin' | 'cashier';
+  role: "admin" | "cashier";
 }) => {
   const response = await api.post(`/Auth`, userData);
   return response.data;
@@ -81,15 +81,42 @@ export const createUser = async (userData: {
 
 export const updateUser = async (
   id: number,
-  userData: { 
+  userData: {
     name?: string;
     email?: string;
     phone?: string;
-    role?:'admin' | 'cashier';
+    role?: "admin" | "cashier";
     isActive?: boolean;
   },
 ) => {
   const response = await api.put(`/Auth/${id}`, userData);
+  return response.data;
+};
+
+export const resetUserPassword = async (id: number, newPassword: string) => {
+  const response = await api.put(`/Auth/${id}/reset-password`, {
+    newPassword,
+  });
+  return response.data;
+};
+
+export const changePassword = async (
+  oldpassword: string,
+  newpassword: string,
+) => {
+  const response = await api.post(`/Auth/change-password`, {
+    oldpassword,
+    newpassword,
+  });
+  return response.data;
+};
+
+export const updateProfile = async (profileData: {
+  name: string;
+  email: string;
+  phone: string;
+}) => {
+  const response = await api.put(`/Auth/profile`, profileData);
   return response.data;
 };
 

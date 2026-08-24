@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { fetchProducts } from "../services/ProductService";
 import { fetchOrders } from "../services/orderService";
 import { fetchAllUsers } from "../services/userService";
@@ -10,14 +10,16 @@ import type { Product } from "../types/Products";
 import type { User } from "../types/user";
 import LoadingSpinner from "../components/LoadingSpinner";
 import BannerSection from "../components/BannerSection";
-
+import ChangePasswordModal from "../components/ChangePasswordModal";
+import Header from "../components/header/Header";
 const AdminDashboard = () => {
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showChangePassword, setShowChangePassword] = useState(false);
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -109,7 +111,7 @@ const AdminDashboard = () => {
       {/* <!-- Main Content --> */}
       <main className="main-content">
         {/* <!-- Top Bar --> */}
-        <div className="top-bar">
+        {/* <div className="top-bar">
           <div className="page-title">
             <h1>ទំព័រដើម</h1>
             <p>ស្វាគមន៍មកកាន់ប្រព័ន្ធគ្រប់គ្រង</p>
@@ -118,14 +120,32 @@ const AdminDashboard = () => {
             <div className="user-avatar">
               <i className="fas fa-user"></i>
             </div>
-            <div>
-              <div style={{ fontWeight: 600 }}>{user?.name || "Admin"}</div>
-              <div style={{ fontSize: 12, color: "#6b7280" }}>
-                {user?.email}
+            <div className="user-card">
+              <div className="user-details">
+                <div className="user-name">{user?.name || "Admin"}</div>
+                <div className="user-email">{user?.email}</div>
               </div>
+              <button
+                type="button"
+                className="btn-password"
+                onClick={() => setShowChangePassword(true)}
+              >
+                <i className="fas fa-key"></i>
+                ប្ដូរពាក្យសម្ងាត់
+              </button>
             </div>
           </div>
-        </div>
+        </div> */}
+        <Header
+          title="ទំព័រដើម"
+          subtitle="ស្វាគមន៍មកកាន់ប្រព័ន្ធគ្រប់គ្រង"
+          enableChangePassword={true}
+        />
+
+        <ChangePasswordModal
+          isOpen={showChangePassword}
+          onClose={() => setShowChangePassword(false)}
+        />
 
         <div className="content-wrapper">
           {error ? (

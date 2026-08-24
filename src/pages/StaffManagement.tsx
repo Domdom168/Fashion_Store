@@ -3,7 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import { type User } from "../types/user";
 import { fetchAdmin, deleteUser } from "../services/api";
 import AddEditStaffManagement from "../components/staffManagement/AddEditStaffManagement";
-
+import ResetPasswordModal from "../components/staffManagement/ResetPasswordModal";
+import Header from "../components/header/Header";
 const StaffManagement = () => {
   const { user } = useAuth();
   const [staffList, setStaffList] = useState<User[]>([]);
@@ -12,9 +13,11 @@ const StaffManagement = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
+  const [passwordResetStaff, setPasswordResetStaff] = useState<User | null>(
+    null,
+  );
   // Load users from API
   const loadUsers = useCallback(async () => {
-    
     try {
       const response = await fetchAdmin();
       const users = Array.isArray(response)
@@ -25,7 +28,6 @@ const StaffManagement = () => {
       console.error("Error fetching staff list:", err);
     } finally {
       setLoading(false);
-
     }
   }, []);
 
@@ -44,7 +46,7 @@ const StaffManagement = () => {
           staff.name.toLowerCase().includes(lowerTerm) ||
           staff.email.toLowerCase().includes(lowerTerm) ||
           (staff.phone && staff.phone.includes(lowerTerm)) ||
-          staff.role.toLowerCase().includes(lowerTerm)
+          staff.role.toLowerCase().includes(lowerTerm),
       );
       setFilteredStaff(filtered);
     }
@@ -88,7 +90,7 @@ const StaffManagement = () => {
   return (
     <>
       <main className="main-content">
-        <div className="top-bar">
+        {/* <div className="top-bar">
           <div className="page-title">
             <h1>គ្រប់គ្រងបុគ្គលិក</h1>
             <p>មើល និងគ្រប់គ្រងគណនី Admin និង Cashier</p>
@@ -104,36 +106,55 @@ const StaffManagement = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div> */}
+
+        <Header
+          title="គ្រប់គ្រងបុគ្គលិក"
+          subtitle="មើល និងគ្រប់គ្រងគណនី Admin និង Cashier"
+        />
 
         <div className="content-wrapper">
           {/* Stats cards remain unchanged */}
           <div className="stats-grid">
             <div className="stat-card primary">
-              <div className="stat-icon"><i className="fas fa-user-shield"></i></div>
+              <div className="stat-icon">
+                <i className="fas fa-user-shield"></i>
+              </div>
               <div className="stat-info">
-                <h3 id="adminCount">{staffList.filter((u) => u.role === "admin").length}</h3>
+                <h3 id="adminCount">
+                  {staffList.filter((u) => u.role === "admin").length}
+                </h3>
                 <p>Admins</p>
               </div>
             </div>
             <div className="stat-card success">
-              <div className="stat-icon"><i className="fas fa-cash-register"></i></div>
+              <div className="stat-icon">
+                <i className="fas fa-cash-register"></i>
+              </div>
               <div className="stat-info">
-                <h3 id="cashierCount">{staffList.filter((u) => u.role === "cashier").length}</h3>
+                <h3 id="cashierCount">
+                  {staffList.filter((u) => u.role === "cashier").length}
+                </h3>
                 <p>Cashiers</p>
               </div>
             </div>
             <div className="stat-card info">
-              <div className="stat-icon"><i className="fas fa-user-tie"></i></div>
+              <div className="stat-icon">
+                <i className="fas fa-user-tie"></i>
+              </div>
               <div className="stat-info">
                 <h3 id="totalStaff">{staffList.length}</h3>
                 <p>សរុបបុគ្គលិក</p>
               </div>
             </div>
             <div className="stat-card warning">
-              <div className="stat-icon"><i className="fas fa-user-check"></i></div>
+              <div className="stat-icon">
+                <i className="fas fa-user-check"></i>
+              </div>
               <div className="stat-info">
-                <h3 id="activeStaff">{staffList.filter((u) => u.isActive).length}</h3>
+                <h3 id="activeStaff">
+                  {staffList.filter((u) => u.isActive).length}
+                </h3>
                 <p>បុគ្គលិកសកម្ម</p>
               </div>
             </div>
@@ -151,7 +172,9 @@ const StaffManagement = () => {
           {/* Table with search */}
           <div className="card">
             <div className="card-header">
-              <h2><i className="fas fa-list"></i> បញ្ជីបុគ្គលិក</h2>
+              <h2>
+                <i className="fas fa-list"></i> បញ្ជីបុគ្គលិក
+              </h2>
               <div className="search-box" style={{ maxWidth: "300px" }}>
                 <i className="fas fa-search"></i>
                 <input
@@ -165,41 +188,115 @@ const StaffManagement = () => {
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
-                  <tr>
-                    <th>ID</th><th>ឈ្មោះ</th><th>អ៊ីមែល</th><th>លេខទូរសព្ទ</th>
-                    <th>តួនាទី</th><th>ស្ថានភាព</th><th>កាលបរិច្ឆេទចូល</th><th>សកម្មភាព</th>
+                  <tr >
+                    <th style={{ fontSize: "16px"}}>ID</th>
+                    <th style={{ fontSize: "16px"}}>ឈ្មោះ</th>
+                    <th style={{ fontSize: "16px"}}>អ៊ីមែល</th>
+                    <th style={{ fontSize: "16px"}}>លេខទូរសព្ទ</th>
+                    <th style={{ fontSize: "16px"}}>តួនាទី</th>
+                    <th style={{ fontSize: "16px"}}>ស្ថានភាព</th>
+                    <th style={{ fontSize: "16px"}}>កាលបរិច្ឆេទចូល</th>
+                    <th style={{ fontSize: "16px"}}>សកម្មភាព</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan={8} className="text-center"><div className="spinner"></div></td></tr>
+                    <tr>
+                      <td colSpan={8} className="text-center">
+                        <div className="spinner"></div>
+                      </td>
+                    </tr>
                   ) : filteredStaff.length === 0 ? (
-                    <tr><td colSpan={8} className="text-center">
-                      {searchTerm ? "រកមិនឃើញទេ" : "មិនមានបុគ្គលិកទេ"}
-                    </td></tr>
+                    <tr>
+                      <td colSpan={8} className="text-center">
+                        {searchTerm ? "រកមិនឃើញទេ" : "មិនមានបុគ្គលិកទេ"}
+                      </td>
+                    </tr>
                   ) : (
                     filteredStaff.map((s) => (
-                      <tr key={s.id}>
-                        <td>#{s.id}</td>
-                        <td><div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          <div style={{ width: "35px", height: "35px", background: "linear-gradient(135deg, #667eea, #764ba2)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: "600" }}>
-                            {s.name.charAt(0).toUpperCase()}
+                      <tr key={s.id} >
+                        <td style={{ fontSize: "15px"}}>#{s.id}</td>
+                        <td>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "10px",
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: "35px",
+                                height: "35px",
+                                background:
+                                  "linear-gradient(135deg, #667eea, #764ba2)",
+                                borderRadius: "50%",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                color: "white",
+                                fontWeight: "600",
+                              }}
+                            >
+                              {s.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div style={{ fontWeight: "600" }}>{s.name}</div>
                           </div>
-                          <div style={{ fontWeight: "600" }}>{s.name}</div>
-                        </div></td>
+                        </td>
                         <td>{s.email}</td>
                         <td>{s.phone || "N/A"}</td>
-                        <td><span className={`badge ${s.role === "admin" ? "badge-primary" : "badge-success"}`}>
-                          <i className={`fas fa-${s.role === "admin" ? "user-shield" : "cash-register"}`}></i> {s.role.toUpperCase()}
-                        </span></td>
-                        <td><span className={`badge ${s.isActive ? "badge-success" : "badge-danger"}`}>
-                          {s.isActive ? "សកម្ម" : "អសកម្ម"}
-                        </span></td>
+                        <td>
+                          <span
+                            className={`badge ${s.role === "admin" ? "badge-primary" : "badge-success"}`}
+                          >
+                            <i
+                              className={`fas fa-${s.role === "admin" ? "user-shield" : "cash-register"}`}
+                            ></i>{" "}
+                            {s.role.toUpperCase()}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`badge ${s.isActive ? "badge-success" : "badge-danger"}`}
+                          >
+                            {s.isActive ? "សកម្ម" : "អសកម្ម"}
+                          </span>
+                        </td>
                         <td>{formatDate(s.createdAt)}</td>
-                        <td><div style={{ display: "flex", gap: "5px" }}>
-                          <button className="btn btn-action" title="កែប្រែ" onClick={() => handleEdit(s)}><i className="fas fa-edit"></i></button>
-                          <button className="btn btn-danger" title="លុប" onClick={() => handleDelete(s)}><i className="fas fa-trash"></i></button>
-                        </div></td>
+                        <td>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "5px",
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <button
+                              className="btn btn-action"
+                              title="កែប្រែ"
+                              onClick={() => handleEdit(s)}
+                            >
+                              <i className="fas fa-edit"></i>
+                            </button>
+                            {user?.role === "admin" && s.role === "cashier" && (
+                              <button
+                                className="btn btn-warning"
+                                title="Reset Password"
+                                onClick={() => setPasswordResetStaff(s)}
+                                type="button"
+                              >
+                                <i className="fas fa-key"></i>
+                              </button>
+                            )}
+                            <button
+                              className="btn btn-danger"
+                              title="លុប"
+                              onClick={() => handleDelete(s)}
+                            >
+                              <i className="fas fa-trash"></i>
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -218,6 +315,12 @@ const StaffManagement = () => {
           key={editingStaff ? editingStaff.id : "add"}
         />
       )}
+
+      <ResetPasswordModal
+        isOpen={!!passwordResetStaff}
+        staff={passwordResetStaff}
+        onClose={() => setPasswordResetStaff(null)}
+      />
     </>
   );
 };

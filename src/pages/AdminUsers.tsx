@@ -1,4 +1,4 @@
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { useUsers } from "../hooks/useUsers";
 import { type User } from "../types/user";
 import { useState, useCallback } from "react";
@@ -6,9 +6,9 @@ import { formatDate } from "../utils/date";
 import Modal from "../components/Modal";
 import LoadingSpinner from "../components/LoadingSpinner";
 import ErrorMessage from "../components/ErrorMessage";
-
+import Header from "../components/header/Header";
 const AdminUsers = () => {
-  const { user } = useAuth();
+  // const { user } = useAuth();
   const { users, loading, error, deleteUser, refresh } = useUsers();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -57,23 +57,10 @@ const AdminUsers = () => {
 
   return (
     <main className="main-content">
-      <div className="top-bar">
-        <div className="page-title">
-          <h1>គ្រប់គ្រងអ្នកប្រើប្រាស់</h1>
-          <p>មើល និងគ្រប់គ្រងអ្នកប្រើប្រាស់ទាំងអស់</p>
-        </div>
-        <div className="user-info">
-          <div className="user-avatar">
-            <i className="fas fa-user"></i>
-          </div>
-          <div>
-            <div style={{ fontWeight: "600" }}>{user?.name || "Admin"}</div>
-            <div style={{ fontSize: "12px", color: "#6b7280" }}>
-              {user?.email}
-            </div>
-          </div>
-        </div>
-      </div>
+      <Header
+        title="គ្រប់គ្រងអ្នកប្រើប្រាស់"
+        subtitle="មើល និងគ្រប់គ្រងអ្នកប្រើប្រាស់ទាំងអស់"
+      />
 
       <div className="content-wrapper">
         {/* Stats Grid */}

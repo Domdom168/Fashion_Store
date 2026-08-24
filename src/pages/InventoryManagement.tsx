@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import { fetchProducts } from "../services/ProductService";
 import { type Product } from "../types/Products";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { type ProductVariant } from "../services/productVariantService";
-
+import Header from "../components/header/Header";
 const InventoryManagement = () => {
   const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
@@ -13,7 +13,7 @@ const InventoryManagement = () => {
     Record<number, ProductVariant[]>
   >({});
   const [searchTerm, setSearchTerm] = useState("");
-  const { user } = useAuth();
+  // const { user } = useAuth();
   // Check if we're on the inventory index route
   const isIndexActive = location.pathname === "/inventory";
 
@@ -66,7 +66,7 @@ const InventoryManagement = () => {
     <>
       {/* <!-- Main Content --> */}
       <main className="main-content">
-        <div className="top-bar">
+        {/* <div className="top-bar">
           <div className="page-title">
             <h1>គ្រប់គ្រងស្តុក</h1>
             <p>តាមដានស្តុកទំនិញ និងការជូនដំណឹង</p>
@@ -82,7 +82,12 @@ const InventoryManagement = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div> */}
+
+        <Header
+          title="គ្រប់គ្រងស្តុក"
+          subtitle="តាមដានស្តុកទំនិញ និងការជូនដំណឹង"
+        />
 
         <div className="content-wrapper">
           {/* <!-- Stats --> */}
