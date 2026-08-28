@@ -17,6 +17,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   onSuccess,
 }) => {
   const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,6 +25,7 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     if (isOpen) {
       setNewPassword("");
       setError("");
+      setShowNewPassword(false);
     }
   }, [isOpen, staff]);
 
@@ -61,15 +63,31 @@ const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
       <form onSubmit={handleSubmit} autoComplete="off">
         <div className="form-group">
           <label>New Password *</label>
-          <input
-            type="password"
-            name="newPassword"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            minLength={6}
-            placeholder="Enter new password"
-            autoComplete="new-password"
-          />
+          <div className="password-input-wrapper">
+            <input
+              type={showNewPassword ? "text" : "password"}
+              name="newPassword"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={6}
+              placeholder="Enter new password"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowNewPassword(!showNewPassword)}
+              aria-label={
+                showNewPassword ? "Hide new password" : "Show new password"
+              }
+            >
+              <i
+                className={`fa-solid ${
+                  showNewPassword ? "fa-eye-slash" : "fa-eye"
+                }`}
+              />
+            </button>
+          </div>
         </div>
         <div
           style={{ marginBottom: "16px", color: "#dc2626", minHeight: "20px" }}

@@ -14,6 +14,7 @@ import type {
   NotificationType,
 } from "../types/notification";
 import Header from "../components/header/Header";
+import { formatCambodiaDateTime } from "../utils/date";
 
 const emptyNotification = (): Omit<CreateNotificationInput, "userId"> => ({
   titleKhmer: "",
@@ -22,6 +23,10 @@ const emptyNotification = (): Omit<CreateNotificationInput, "userId"> => ({
   messageEnglish: "",
   type: "promotion",
 });
+
+type OrderSourceFilter = "all" | "store" | "website";
+
+const isInStoreOrder = (order: Order) => order.address === "នៅក្នុងហាង";
 
 const AdminOrders = () => {
   const { user } = useAuth();
@@ -33,6 +38,7 @@ const AdminOrders = () => {
   const [, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sourceFilter, setSourceFilter] = useState<OrderSourceFilter>("all");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -54,7 +60,7 @@ const AdminOrders = () => {
   };
 
   const openNotificationModal = (order: Order) => {
-    if (!order.userId) return;
+    if (!order.userId || isInStoreOrder(order)) return;
     setNotificationOrder(order);
     setNotification(emptyNotification());
   };
@@ -92,8 +98,13 @@ const AdminOrders = () => {
     if (statusFilter !== "all") {
       result = result.filter((o) => o.status === statusFilter);
     }
+    if (sourceFilter === "store") {
+      result = result.filter(isInStoreOrder);
+    } else if (sourceFilter === "website") {
+      result = result.filter((order) => !isInStoreOrder(order));
+    }
     setFilteredOrders(result);
-  }, [orders, searchTerm, statusFilter]);
+  }, [orders, searchTerm, statusFilter, sourceFilter]);
 
   const handleStatusChange = async (orderId: number, newStatus: string) => {
     if (!window.confirm(`Change order #${orderId} status to "${newStatus}"?`))
@@ -109,7 +120,35 @@ const AdminOrders = () => {
     }
   };
 
+  const handleReject = async (orderId: number, customerName: string) => {
+    if (
+      !window.confirm(
+        `Reject order #${orderId} for "${customerName}"? This cannot be undone.`,
+      )
+    )
+      return;
+
+    setUpdatingId(orderId);
+    try {
+      await updateOrderStatus(orderId, "cancelled");
+      await loadOrders();
+    } catch {
+      alert("Failed to reject order");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const handleDelete = async (orderId: number, customerName: string) => {
+    const order = orders.find((item) => item.id === orderId);
+    if (order?.status === "completed") {
+      setToast({
+        message: "Completed orders cannot be deleted.",
+        type: "error",
+      });
+      return;
+    }
+
     if (!window.confirm(`Delete order #${orderId} for "${customerName}"?`))
       return;
     setDeletingId(orderId);
@@ -172,8 +211,6 @@ const AdminOrders = () => {
       setIsSendingNotification(false);
     }
   };
-
-  const formatDate = (dateStr: string) => new Date(dateStr).toLocaleString();
 
   const statusColors: Record<string, string> = {
     pending: "#f59e0b",
@@ -277,6 +314,19 @@ const AdminOrders = () => {
                 <option value="completed">បានបញ្ចប់</option>
                 <option value="cancelled">បានបោះបង់</option>
               </select>
+              <select
+                id="sourceFilter"
+                className="form-control"
+                style={{ maxWidth: "200px" }}
+                value={sourceFilter}
+                onChange={(e) =>
+                  setSourceFilter(e.target.value as OrderSourceFilter)
+                }
+              >
+                <option value="all">ប្រភពទាំងអស់</option>
+                <option value="store">ការទិញក្នុងហាង</option>
+                <option value="website">ការបញ្ជាទិញតាមគេហទំព័រ</option>
+              </select>
             </div>
           </div>
 
@@ -308,7 +358,7 @@ const AdminOrders = () => {
                 <tbody id="ordersTable">
                   {filteredOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={8}>មិនមានការបញ្ជាទិញ</td>
+                      <td colSpan={9}>មិនមានការបញ្ជាទិញ</td>
                     </tr>
                   ) : (
                     filteredOrders.map((order) => (
@@ -345,7 +395,7 @@ const AdminOrders = () => {
                             ]}
                           </span>
                         </td>
-                        <td>{formatDate(order.createdAt)}</td>
+                        <td>{formatCambodiaDateTime(order.createdAt)}</td>
                         <td>
                           <div
                             style={{
@@ -361,36 +411,49 @@ const AdminOrders = () => {
                             >
                               <i className="fas fa-eye"></i>
                             </button>
-                            {!isCashier && (
-                              <button
-                                type="button"
-                                onClick={() => openNotificationModal(order)}
-                                disabled={!order.userId}
-                                className="btn btn-action"
-                                aria-label={`Send notification to ${order.customerName}`}
-                                title={
-                                  order.userId
-                                    ? "Send notification"
-                                    : "This order is not linked to a customer account"
-                                }
-                                style={{ color: "#2563eb" }}
-                              >
-                                <i className="fas fa-bell"></i>
-                              </button>
-                            )}
+                            {!isCashier &&
+                              !isInStoreOrder(order) &&
+                              order.userId && (
+                                <button
+                                  type="button"
+                                  onClick={() => openNotificationModal(order)}
+                                  className="btn btn-action"
+                                  aria-label={`Send notification to ${order.customerName}`}
+                                  title="Send notification"
+                                  style={{ color: "#2563eb" }}
+                                >
+                                  <i className="fas fa-bell"></i>
+                                </button>
+                              )}
                             {!isCashier && order.status === "pending" && (
-                              <button
-                                onClick={() =>
-                                  handleStatusChange(order.id, "completed")
-                                }
-                                disabled={updatingId === order.id}
-                                className="btn btn-success"
-                                title="Complete order"
-                              >
-                                <i className="fas fa-check"></i>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleStatusChange(order.id, "completed")
+                                  }
+                                  disabled={updatingId === order.id}
+                                  className="btn btn-success"
+                                  aria-label="Complete order"
+                                  title="Complete order"
+                                >
+                                  <i className="fas fa-check"></i>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleReject(order.id, order.customerName)
+                                  }
+                                  disabled={updatingId === order.id}
+                                  className="btn btn-danger"
+                                  aria-label="Reject order"
+                                  title="Reject order"
+                                >
+                                  <i className="fas fa-times"></i>
+                                </button>
+                              </>
                             )}
-                            {!isCashier && (
+                            {!isCashier && order.status !== "completed" && (
                               <button
                                 onClick={() =>
                                   handleDelete(order.id, order.customerName)
@@ -472,7 +535,7 @@ const AdminOrders = () => {
             <div className="modal-row">
               <div>
                 <strong>Date</strong>
-                <p>{formatDate(selectedOrder.createdAt)}</p>
+                <p>{formatCambodiaDateTime(selectedOrder.createdAt)}</p>
               </div>
             </div>
           </div>

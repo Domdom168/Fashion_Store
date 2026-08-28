@@ -132,7 +132,7 @@ const AdminProducts = () => {
   const handleCloseVariants = () => {
     setVariantProduct(null);
   };
-    const handleOpenVariants = (product: Product) => {
+  const handleOpenVariants = (product: Product) => {
     setVariantProduct(product);
   };
   if (loading) return <div>Loading product...</div>;
@@ -194,14 +194,62 @@ const AdminProducts = () => {
               <table>
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>រូបភាព</th>
-                    <th>ឈ្មោះ</th>
-                    <th>ប្រភេទ</th>
-                    <th>តម្លៃ</th>
-                    <th>ស្តុក</th>
-                    <th>ការវាយតម្លៃ</th>
-                    <th>សកម្មភាព</th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      ID
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      រូបភាព
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      ឈ្មោះ
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      ប្រភេទ
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      តម្លៃ
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      ស្តុក
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      ការវាយតម្លៃ
+                    </th>
+                    <th
+                      style={{
+                        fontSize: "15px",
+                      }}
+                    >
+                      សកម្មភាព
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="productsTable">
@@ -244,7 +292,9 @@ const AdminProducts = () => {
                             />
                           </td>
                           <td>
-                            <div style={{ fontWeight: 600 }}>{nameKhmer}</div>
+                            <div style={{ fontWeight: 600, fontSize: "14px" }}>
+                              {nameKhmer}
+                            </div>
                             <div style={{ fontSize: "12px", color: "#6b7280" }}>
                               {nameEnglish}
                             </div>
@@ -324,7 +374,7 @@ const AdminProducts = () => {
                             {rating.toFixed(1)}
                           </td>
                           <td>
-                            <div style={{ display: "flex", gap: "5px" }}>
+                            <div style={{ display: "flex", gap: "5px",fontSize: "12px" }}>
                               <button
                                 className="btn btn-action"
                                 onClick={() => void handleEdit(id)}
@@ -337,11 +387,12 @@ const AdminProducts = () => {
                                       ? "fas fa-spinner fa-spin"
                                       : "fas fa-edit"
                                   }
-                                  style={{ fontSize: "23px" }}
+                                  style={{ fontSize: "20px" }}
                                 ></i>
                               </button>
                               <button
                                 className="btn btn-action"
+                            
                                 onClick={() =>
                                   handleOpenVariants({
                                     id,
@@ -365,7 +416,7 @@ const AdminProducts = () => {
                                   })
                                 }
                                 title="Manage colors and sizes"
-                                style={{ minWidth: "95px" }}
+                                style={{ minWidth: "95px" ,fontSize: "14px"}}
                               >
                                 <i className="fas fa-layer-group"></i> Variants
                               </button>
@@ -378,6 +429,7 @@ const AdminProducts = () => {
                                   )
                                 }
                                 disabled={deleting}
+                                style={{ fontSize: "10px" }}
                               >
                                 <i className="fas fa-trash"></i>
                               </button>

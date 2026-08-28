@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createOrder, updateOrderStatus } from "../../services/orderService";
 import type { CartItem } from "../../types/cart";
 import bakong from "../../assets/bakogn3.jpg";
+import { formatCambodiaDateTime } from "../../utils/date";
 interface CashierCheckOutProps {
   onClose: () => void;
   total: number;
@@ -23,6 +24,9 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
   const [loading, setLoading] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [paymentConfirmedAt, setPaymentConfirmedAt] = useState<string | null>(
+    null,
+  );
 
   // Currency conversion rate (1 USD = 4,100 KHR)
   // IMPORTANT: Product prices in system are stored in USD
@@ -73,22 +77,14 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
     [items],
   );
 
-  const handlePrintReceipt = (orderId?: string) => {
+  const handlePrintReceipt = (orderId?: string, orderDate?: string) => {
     const printWindow = window.open("", "វិក្កយបត្រ", "width=400,height=600");
     if (!printWindow) {
       addToast("មិនអាចបើកវីនដូបោះពុម្ពបានទេ", "error");
       return;
     }
 
-    const now = new Date();
-    const timestamp = now.toLocaleString("km-KH", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    const timestamp = formatCambodiaDateTime(orderDate);
 
     const receiptHtml = `
       <html>
@@ -231,6 +227,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
 
     // បង្ហាញការបញ្ជាក់មុនពេលដំណើរការ
     if (!paymentConfirmed) {
+      setPaymentConfirmedAt(new Date().toISOString());
       setPaymentConfirmed(true);
       return;
     }
@@ -273,7 +270,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
 
       // Delay slightly to show success message
       setTimeout(() => {
-        handlePrintReceipt(newOrderId);
+        handlePrintReceipt(newOrderId, paymentConfirmedAt ?? undefined);
         setTimeout(() => {
           onClose();
         }, 1000);
@@ -284,6 +281,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
         err instanceof Error ? err.message : "កំហុសបានកើតឡើងក្នុងការទូទាត់";
       addToast(`${errorMessage}។ សូមព្យាយាមម្តងទៀត។`, "error");
       setPaymentConfirmed(false);
+      setPaymentConfirmedAt(null);
     } finally {
       setLoading(false);
     }
@@ -651,7 +649,7 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                     fontWeight: "600",
                   }}
                 >
-                  📦 ការប្រើប្រាស់ទំនិត
+                  📦 ការប្រើប្រាស់ទំនិញ
                 </h3>
                 <div
                   style={{
@@ -900,6 +898,10 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                         ? "ធនាគារ"
                         : "បាគង QR"}
                   </p>
+                    <p style={{ marginBottom: "8px" }}>
+                      <strong>កាលបរិច្ឆេទបញ្ជាទិញ:</strong>{" "}
+                      {formatCambodiaDateTime(paymentConfirmedAt ?? undefined)}
+                    </p>
                   {paymentMethod !== "bakong" && changeAmount >= 0 && (
                     <p style={{ marginBottom: "8px" }}>
                       <strong>ឱ្យប្រាប់ត្រឡប់:</strong> {currencySymbol}
@@ -936,7 +938,10 @@ function CashierCheckOut({ onClose, total, items = [] }: CashierCheckOutProps) {
                 <button
                   type="button"
                   className="btn-cancel"
-                  onClick={() => setPaymentConfirmed(false)}
+                  onClick={() => {
+                    setPaymentConfirmed(false);
+                    setPaymentConfirmedAt(null);
+                  }}
                   disabled={loading}
                 >
                   <i className="fas fa-arrow-left"></i> ត្រឡប់ក្រោយ
